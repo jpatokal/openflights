@@ -22,3 +22,4 @@ vendor/*
 locale/messages.po
 mobile/ROADMAP.md
 mobile/ads-config.local.php
+ads.txt
