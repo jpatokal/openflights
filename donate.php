@@ -41,13 +41,13 @@ function payPalOutput($buttonId){
 
         <h1><?php echo _('Donations and Elite Levels'); ?></h1>
 
-        <p><?php echo _("True to our name, we at OpenFlights believe in open access &mdash; the functionality on our website, and the source code behind it, is free to all. However, hosting the site costs real money, and the ads alone aren't enough to pay our bills. Donations to help support the site are thus <b>very</b> much appreciated, and in addition to an Elite-level star on your profile and bragging rights, donors receive a few extra goodies."); ?></p>
+        <p><?php echo _("True to our name, we at OpenFlights believe in open access &mdash; the functionality on our website, and the source code behind it, is free to all. However, hosting the site costs real money, and the ads alone aren't enough to pay our bills. Donations to help support the site are thus <b>very</b> much appreciated, and in addition to an Elite-level badge on your profile and bragging rights, donors receive a few extra goodies."); ?></p>
 
         <h4><?php echo _('OpenFlights Elite levels'); ?></h4>
 
         <table class="elite-levels">
           <tr class="donate">
-          <td class="donate"><b><?php echo _('Cyan'); ?></b><br>
+          <td class="donate"><b><?php echo _('Violet'); ?></b><br>
             <img src="/img/icon-warning.png" alt="<?php echo _('Warning'); ?>" width=34 height=34>
           </td>
           <td class="donate2">
@@ -57,7 +57,7 @@ function payPalOutput($buttonId){
         </tr>
         <tr class="donate">
           <td class="donate"><b><?php echo _('Silver'); ?></b><br>
-            <img src="/img/silver-star.png" alt="<?php echo _('Silver star'); ?>" width=34 height=34>
+            <img src="/img/elite-chip-silver.svg" alt="<?php echo _('Silver Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
             <?php echo _('The cheapest way to soothe your conscience.'); ?>
@@ -73,7 +73,7 @@ function payPalOutput($buttonId){
         </tr>
         <tr>
           <td class="donate"><b><?php echo _('Gold'); ?></b><br>
-            <img src="/img/gold-star.png" alt="<?php echo _('Gold star'); ?>" width=34 height=34>
+            <img src="/img/elite-chip-gold.svg" alt="<?php echo _('Gold Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
             <?php echo _('This is where the action is. All Silver features, plus'); ?>
@@ -91,7 +91,7 @@ function payPalOutput($buttonId){
         </tr>
         <tr>
           <td class="donate"><b><?php echo _('Platinum'); ?></b><br>
-            <img src="/img/platinum-star.png" alt="<?php echo _('Platinum star'); ?>" width=34 height=34>
+            <img src="/img/elite-chip-platinum.svg" alt="<?php echo _('Platinum Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
               <?php echo _('For connoisseurs of the finer things in life. All Gold features, plus'); ?>
@@ -115,7 +115,7 @@ if ($logged_in) {
 } else {
     echo '<p><b>' . _('Please <a href="/">log in</a> before donating!') . '</b></p>';
 } ?>
-          <p><?php echo _('Our payments are processed through PayPal, but you do <i>not</i> need a PayPal account: Visa, MasterCard, American Express and Discover cards are also accepted. Please allow one business day for your elite status to be activated.'); ?></p>
+          <p><?php echo _('Our payments are processed through PayPal, but you do <i>not</i> need a PayPal account: Visa, MasterCard, American Express and Discover cards are also accepted. Donations are processed manually, so please allow up to a week for your elite status to be activated.'); ?></p>
 
         <h4><?php echo _('Limited time offer'); ?></h4>
 

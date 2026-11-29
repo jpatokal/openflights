@@ -25,6 +25,18 @@ if (!$uid || empty($uid)) {
     $logged_in = $_SESSION["name"]; // username
     $elite = $_SESSION["elite"];
     $editor = $_SESSION["editor"];
+
+    // Elite/editor can change outside the login flow (for example after a
+    // donation). Refresh them so a session does not pin an outdated badge.
+    $sth = $dbh->prepare("SELECT elite, editor FROM users WHERE uid = ?");
+    $sth->execute([$uid]);
+    $row = $sth->fetch();
+    if ($row) {
+        $elite = $row["elite"];
+        $editor = $row["editor"];
+        $_SESSION["elite"] = $elite;
+        $_SESSION["editor"] = $editor;
+    }
 }
 
 $init = $_POST["param"] ?? ($_GET["init"] ?? null);

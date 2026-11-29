@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Platinum: two feathered branches, open at the top. -->
+  <g
+    fill="#8b97a4"
+    stroke="#5d6a77"
+    stroke-opacity=".15"
+    stroke-width=".5"
+    stroke-linejoin="round"
+  >
+    <path
+      d="M15 4C9 8 5 16 5 25C5 35 12 44 24 46C36 44 43 35 43 25C43 16 39 8 33 4"
+      fill="none"
+      stroke="#8b97a4"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(20.2 42.1) rotate(-78)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(13.7 39.3) rotate(-56)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(8.7 34.3) rotate(-34)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(5.9 27.8) rotate(-12)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(5.8 20.8) rotate(10)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(8.3 14.2) rotate(32)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(13.1 9) rotate(54)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(27.8 42.1) rotate(78)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(34.3 39.3) rotate(56)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(39.3 34.3) rotate(34)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(42.1 27.8) rotate(12)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(42.2 20.8) rotate(350)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(39.7 14.2) rotate(328)"
+    />
+    <path
+      d="M0 0C-2.7 -2.5 -2.9 -7 0 -9.5C2.9 -7 2.7 -2.5 0 0Z"
+      transform="translate(34.9 9) rotate(306)"
+    />
+  </g>
+  <path
+    d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"
+    fill="#7f8b98"
+    transform="translate(24 24) rotate(90) scale(1.2) translate(-12 -12)"
+  />
+</svg>

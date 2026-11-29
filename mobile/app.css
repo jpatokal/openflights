@@ -134,7 +134,30 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition: background 0.15s ease, border-color 0.15s ease;
+}
+.chip__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Elite level badge shown next to the signed-in user's name. The artwork is a
+   metallic recolouring of the new OpenFlights logo (aperture + plane). */
+.elite-chip {
+  display: block;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(16, 24, 40, 0.25));
+}
+.elite-chip--warning {
+  width: 16px;
+  height: 16px;
 }
 .chip:hover {
   background: var(--bg);
@@ -725,6 +748,40 @@ body {
   font-size: 13px;
   color: var(--text-muted);
   margin: 4px 0 12px;
+}
+/* Larger elite badge shown at the top of the account sheet. */
+.sheet-elite {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.sheet-elite[hidden] {
+  display: none;
+}
+.sheet-elite__icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(16, 24, 40, 0.22));
+}
+.sheet-elite__text {
+  min-width: 0;
+}
+.sheet-elite__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.sheet-elite__note {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
 }
 .sheet__section {
   border-top: 1px solid var(--border);
@@ -1419,4 +1476,79 @@ body {
 }
 .layer-switcher.shown.layer-switcher-activation-mode-click > button::before {
   content: "‹";
+}
+
+/* ---------- Advertising (AdSense) ---------- */
+/* All ad DOM is created by ads.js and only when advertising is enabled, so a
+   disabled build has no ad nodes and no reserved space. Vignette/interstitial
+   ads are configured in the AdSense dashboard, not by custom code here. */
+.ad-banner {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* The page centers body's children at >=720px; an explicit width keeps the
+     banner full-bleed instead of shrinking to its content. */
+  width: 100%;
+  min-height: 50px;
+  /* A 320px fixed banner must fit even on a 320px-wide phone. */
+  padding: 4px 0 6px;
+  /* The tab bar is fixed, so lift the in-flow pane above it. */
+  margin-bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
+.ad-banner__label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.ad-banner .adsbygoogle {
+  max-width: 100%;
+}
+body.pane-layout .ad-banner .adsbygoogle {
+  display: block;
+  width: 100%;
+}
+/* Test build: real AdSense markup, no script, so the banner has a size. */
+.ad-banner .adsbygoogle[data-ad-test] {
+  min-height: 50px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+/* With an in-flow pane, the view no longer needs to reserve the tab bar. */
+body:not(.pane-layout).has-ad-banner .view--scroll {
+  padding-bottom: 24px;
+}
+body:not(.pane-layout).has-ad-banner .view--map {
+  padding-bottom: 0;
+}
+/* Keep transient UI above the non-dismissible banner. Mobile also adds the
+   fixed tab bar; the large-screen rule already excludes it. */
+body:not(.pane-layout).has-ad-banner .toast,
+body:not(.pane-layout).has-ad-banner .fab {
+  bottom: calc(
+    var(--ad-banner-h, 50px) + var(--tabbar-h) + var(--safe-bottom) + 18px
+  );
+}
+body.has-ad-banner .toast {
+  bottom: calc(var(--ad-banner-h, 112px) + var(--safe-bottom) + 18px);
+}
+/* Large screens: no tab bar, and the pane can be taller for desktop creatives. */
+@media (min-width: 1024px) and (min-height: 700px) {
+  .ad-banner {
+    min-height: 90px;
+    margin-bottom: 0;
+    padding: 6px 16px 10px;
+  }
+  .ad-banner .adsbygoogle[data-ad-test] {
+    min-height: 90px;
+  }
 }

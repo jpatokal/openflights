@@ -10,6 +10,7 @@ js/utilities.js
 *.example
 *.min.css
 *.min.js
+*.svg
 *.yaml
 # Mobile headless test artifacts
 test/mobile/package-lock.json

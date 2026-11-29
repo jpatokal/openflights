@@ -110,6 +110,10 @@
     mode: "demo", // 'demo' | 'user' | 'self'
     username: "",
     guestpw: "",
+    // Elite level of the signed-in user and of the profile being viewed.
+    // Codes: "" free, "S" silver, "G" gold, "P" platinum, "X" warning.
+    selfElite: "",
+    viewedElite: "",
     challenge: "",
     year: "0",
     carrier: "0",
@@ -212,6 +216,10 @@
     sheet: document.getElementById("user-sheet"),
     sheetBackdrop: document.getElementById("sheet-backdrop"),
     sheetStatus: document.getElementById("sheet-status"),
+    sheetElite: document.getElementById("sheet-elite"),
+    sheetEliteIcon: document.getElementById("sheet-elite-icon"),
+    sheetEliteName: document.getElementById("sheet-elite-name"),
+    sheetEliteNote: document.getElementById("sheet-elite-note"),
     sheetTitle: document.getElementById("user-sheet-title"),
     sheetClose: document.getElementById("sheet-close"),
     chooser: document.getElementById("airport-chooser"),
@@ -394,6 +402,14 @@
     return stripHtml(text);
   }
 
+  // Debug-only elite override for the headless suite. It is ignored unless the
+  // app was loaded with ?mapdebug=1, so a normal visitor can never set it.
+  function debugEliteOverride() {
+    if (!/[?&]mapdebug=1\b/.test(window.location.search)) return "";
+    const match = window.location.search.match(/[?&]elite=([SGPX])\b/);
+    return match ? match[1] : "";
+  }
+
   // --------------------------------------------------------------------------
   // Data loading
   // --------------------------------------------------------------------------
@@ -461,6 +477,20 @@
         state.modeFilter = "0";
         state.class = "0";
         state.airportFilter = null;
+      }
+
+      // Elite level comes from the profile being viewed. For the signed-in
+      // user that is also the correct badge for the header. A debug override
+      // wins when the suite is exercising a tier it cannot assign to the shared
+      // test account.
+      const override = debugEliteOverride();
+      state.viewedElite = mapData.stats.elite || "";
+      if (override) {
+        state.selfElite = override;
+      } else if (state.mode === "self") {
+        state.selfElite = mapData.stats.elite || "";
+      } else if (state.mode === "demo") {
+        state.selfElite = "";
       }
 
       // Detailed flights are only revealed for "Open" profiles (or when we
@@ -2579,12 +2609,79 @@
   // --------------------------------------------------------------------------
   // User context (demo / login)
   // --------------------------------------------------------------------------
+  const ELITE_META = {
+    S: {
+      name: "silver",
+      src: "/img/elite-chip-silver.svg",
+      alt: "Silver Elite",
+      label: "Silver Elite",
+      note: "No full-page ads.",
+      title: "Silver Elite — no full-page ads",
+    },
+    G: {
+      name: "gold",
+      src: "/img/elite-chip-gold.svg",
+      alt: "Gold Elite",
+      label: "Gold Elite",
+      note: "No ads at all. Thanks for your support.",
+      title: "Gold Elite — thanks for your support",
+    },
+    P: {
+      name: "platinum",
+      src: "/img/elite-chip-platinum.svg",
+      alt: "Platinum Elite",
+      label: "Platinum Elite",
+      note: "No ads and priority support. Thanks for your support.",
+      title: "Platinum Elite — thanks for your support",
+    },
+    X: {
+      name: "warning",
+      src: "/img/icon-warning.png",
+      alt: "Account warning",
+      label: "Account warning",
+      note: "Free account over 100 flights — consider supporting OpenFlights.",
+      title: "Free account over 100 flights — consider supporting OpenFlights",
+    },
+  };
+
+  function eliteChip(code) {
+    const meta = ELITE_META[code];
+    if (!meta) return null;
+    return el("img", {
+      class: "elite-chip elite-chip--" + meta.name,
+      src: meta.src,
+      alt: meta.alt,
+      title: meta.title,
+      width: 18,
+      height: 18,
+    });
+  }
+
   function renderUserChip() {
     const self = state.mode === "self";
-    els.userChip.textContent = self ? state.username || "Me" : "Login";
+    els.userChip.textContent = "";
+    els.userChip.appendChild(
+      el("span", {
+        class: "chip__label",
+        text: self ? state.username || "Me" : "Login",
+      })
+    );
+    const chip = eliteChip(state.selfElite);
+    if (chip) els.userChip.appendChild(chip);
     els.userChip.classList.toggle("chip--self", self);
     els.userChip.classList.toggle("chip--login", !self);
+    syncAds();
+    // The banner is a flex item, so mounting it changes the pane height the
+    // FAB is anchored to. Position the FAB after the ad layout settles.
     updateFab();
+    if (!els.sheet.hidden) renderSheetStatus();
+  }
+
+  // Advertising is owned by ads.js: this only forwards the state it needs.
+  function syncAds() {
+    if (typeof window.OpenFlightsAds === "undefined") return;
+    window.OpenFlightsAds.setElite(state.selfElite || "");
+    window.OpenFlightsAds.refresh();
   }
 
   // The add-flight FAB follows the open panes on large screens: flights first,
@@ -2754,6 +2851,22 @@
     els.logoutBtn.hidden = !loggedIn;
     const actions = els.logoutBtn.closest(".sheet__section--actions");
     if (actions) actions.hidden = !loggedIn;
+    renderSheetElite(loggedIn);
+  }
+
+  // Larger version of the header badge, shown in the account sheet.
+  function renderSheetElite(loggedIn) {
+    const meta = ELITE_META[state.selfElite];
+    if (!loggedIn || !meta) {
+      els.sheetElite.hidden = true;
+      return;
+    }
+    els.sheetElite.hidden = false;
+    els.sheetEliteIcon.src = meta.src;
+    els.sheetEliteIcon.alt = meta.alt;
+    els.sheetEliteIcon.title = meta.title;
+    els.sheetEliteName.textContent = meta.label;
+    els.sheetEliteNote.textContent = meta.note;
   }
 
   function toast(msg) {
@@ -2800,6 +2913,7 @@
     if (resp && (resp.status === 1 || resp.status === 2)) {
       state.mode = "self";
       state.username = resp.name || name;
+      state.selfElite = resp.elite || "";
       state.guestpw = "";
       state.year = "0";
       state.carrier = "0";
@@ -2828,6 +2942,8 @@
     }
     state.mode = "demo";
     state.username = "";
+    state.selfElite = "";
+    state.viewedElite = "";
     state.guestpw = "";
     state.year = "0";
     state.carrier = "0";
@@ -2901,6 +3017,8 @@
         state.currentView = chosen;
         showView(chosen);
       }
+      syncAds();
+      updateFab();
     }
     if (typeof splitQuery.addEventListener === "function") {
       splitQuery.addEventListener("change", handleSplitChange);
@@ -2919,6 +3037,7 @@
         if (map && state.mapInitialized) {
           map.updateSize();
         }
+        syncAds();
         updateFab();
       });
     });

@@ -17,6 +17,7 @@ const h = require("./lib/harness");
 const demoTests = require("./tests/demo");
 const mapTests = require("./tests/map");
 const layoutTests = require("./tests/layout");
+const adsTests = require("./tests/ads");
 const authTests = require("./tests/auth");
 
 const APP_URL = (
@@ -134,7 +135,14 @@ async function main() {
       );
     }
 
-    const ctx = { page, pageErrors, state: {}, canReset: RESET };
+    const ctx = {
+      page,
+      pageErrors,
+      state: {},
+      canReset: RESET,
+      browser,
+      mobileUrl: MOBILE_URL,
+    };
 
     console.log("\nDemo mode");
     for (const test of demoTests) {
@@ -148,6 +156,11 @@ async function main() {
 
     console.log("\nLayout");
     for (const test of layoutTests) {
+      await runTest(test, ctx, summary);
+    }
+
+    console.log("\nAds & elite");
+    for (const test of adsTests) {
       await runTest(test, ctx, summary);
     }
 

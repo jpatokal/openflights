@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient
+      id="metal"
+      gradientUnits="userSpaceOnUse"
+      x1="2"
+      y1="2"
+      x2="46"
+      y2="46"
+    >
+      <stop offset="0" stop-color="#e6ebef" />
+      <stop offset=".5" stop-color="#aeb6c0" />
+      <stop offset="1" stop-color="#7c8490" />
+    </linearGradient>
+  </defs>
+  <g
+    fill="url(#metal)"
+    stroke="#3d434b"
+    stroke-opacity=".12"
+    stroke-width=".6"
+    stroke-linejoin="round"
+  >
+    <path d="M7 2h28l3 8H10z" />
+    <path d="M46 7v28l-8 3V10z" />
+    <path d="M41 46H13l-3-8h28z" />
+    <path d="M2 41V13l8-3v28z" />
+  </g>
+  <rect x="10" y="10" width="28" height="28" fill="#fff" />
+  <path
+    d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"
+    fill="#7f8792"
+    transform="translate(24 24) rotate(90) scale(1.15) translate(-12 -12)"
+  />
+</svg>

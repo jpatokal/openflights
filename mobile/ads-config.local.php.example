@@ -1,0 +1,27 @@
+<?php
+/**
+ * Local ad configuration for the mobile app.
+ *
+ * Copy this file to ads-config.local.php (gitignored) and enable ads for this
+ * deployment. AdSense Vignette ads are configured in the AdSense dashboard;
+ * this file only supplies the publisher and responsive banner unit.
+ */
+
+return [
+    // Master switch. Everything below is ignored while this is false.
+    'enabled' => true,
+
+    // AdSense banner at the bottom: a fixed 320x50 unit on phones and the
+    // responsive horizontal unit on large screens.
+    'banner' => [
+        'enabled' => true,
+        'client' => 'ca-pub-2284134385991293',
+        'slot' => '6615745437',
+        'format' => 'auto',
+        'full_width_responsive' => true,
+        'mobile' => [
+            'width' => 320,
+            'height' => 50,
+        ],
+    ],
+];

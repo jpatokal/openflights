@@ -21,3 +21,4 @@ vendor/*
 .DS_Store
 locale/messages.po
 mobile/ROADMAP.md
+mobile/ads-config.local.php
