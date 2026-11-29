@@ -105,6 +105,95 @@ class CheckContentPageSidebars extends WebTestCase {
 }
 
 /**
+ * The Donate and Data pages use PayPal hosted buttons. The old markup relied on
+ * a fixed-size GIF image submit that table layout could squeeze to a few pixels
+ * wide; the pages now render a real, accessible button while keeping the same
+ * hosted-button form fields.
+ */
+class CheckPaypalHostedButtons extends WebTestCase {
+    public function testDonateButtonsAreAccessible(): void {
+        global $webroot;
+
+        $html = $this->get($webroot . "donate.php");
+
+        $this->assertSame(
+            3,
+            substr_count($html, 'class="paypal-btn"'),
+            "donate: one PayPal button per paid tier"
+        );
+        $this->assertStringContainsString(
+            'action="https://www.paypal.com/cgi-bin/webscr"',
+            $html,
+            "donate: hosted-button endpoint"
+        );
+        foreach (["3X88LMPUUXD26", "CF6B9GXAHY4ML", "TST2ERUAQDU4G"] as $id) {
+            $this->assertStringContainsString(
+                'name="hosted_button_id" value="' . $id . '"',
+                $html,
+                "donate: hosted button $id"
+            );
+        }
+        $this->assertStringContainsString(
+            'name="on0" value="Username"',
+            $html,
+            "donate: username field name"
+        );
+        $this->assertStringContainsString(
+            'name="os0"',
+            $html,
+            "donate: username value field"
+        );
+        $this->assertStringNotContainsString(
+            'type="image"',
+            $html,
+            "donate: no legacy image submit"
+        );
+        $this->assertStringNotContainsString(
+            "btn_buynowCC_LG.gif",
+            $html,
+            "donate: no legacy PayPal GIF"
+        );
+    }
+
+    public function testDataButtonKeepsAmountChoices(): void {
+        global $webroot;
+
+        $html = $this->get($webroot . "data.php");
+
+        $this->assertSame(
+            3,
+            substr_count($html, 'class="paypal-btn"'),
+            "data: one PayPal button per data section"
+        );
+        $this->assertSame(
+            3,
+            substr_count($html, 'class="paypal-form__select"'),
+            "data: amount selector preserved"
+        );
+        $this->assertStringContainsString(
+            'name="hosted_button_id" value="S9DFF2L4BA56L"',
+            $html,
+            "data: hosted button id"
+        );
+        $this->assertStringContainsString(
+            'name="currency_code" value="USD"',
+            $html,
+            "data: currency field"
+        );
+        $this->assertStringContainsString(
+            "Combo Donation $100.00 USD",
+            $html,
+            "data: donation amount options"
+        );
+        $this->assertStringNotContainsString(
+            "btn_buynowCC_LG.gif",
+            $html,
+            "data: no legacy PayPal GIF"
+        );
+    }
+}
+
+/**
  * The account settings page is only reachable when signed in, so it needs its
  * own check: it used to include the sidebar with relative paths from html/.
  */

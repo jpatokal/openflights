@@ -286,13 +286,15 @@ body.public-page .elite-levels td.donate {
   white-space: nowrap;
 }
 
-body.public-page .elite-levels td.donate2 ul {
-  margin: 6px 0 0;
+/* Price and action columns shrink to fit so the description gets the space,
+   but the PayPal button itself can never be squeezed below its content. */
+body.public-page .elite-levels td.donate--price,
+body.public-page .elite-levels td.donate--action {
+  width: 1%;
 }
 
-body.public-page .elite-levels input[type="image"] {
-  max-width: 100%;
-  height: auto;
+body.public-page .elite-levels td.donate2 ul {
+  margin: 6px 0 0;
 }
 
 @media (max-width: 700px) {
@@ -327,6 +329,20 @@ body.public-page .elite-levels input[type="image"] {
     white-space: normal;
   }
 
+  body.public-page .elite-levels td.donate--price,
+  body.public-page .elite-levels td.donate--action {
+    width: auto;
+  }
+
+  body.public-page .elite-levels .paypal-form {
+    display: flex;
+    width: 100%;
+  }
+
+  body.public-page .elite-levels .paypal-btn {
+    width: 100%;
+  }
+
   body.public-page .elite-levels td.donate img {
     margin-left: 8px;
     vertical-align: middle;
@@ -357,6 +373,68 @@ body.public-page .donate-support td {
     align-items: center;
     gap: 24px;
   }
+}
+
+/* PayPal hosted-button form (Donate and Data pages). The form still posts the
+   hosted-button fields straight to PayPal; only the visible control is ours. */
+body.public-page .paypal-form {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+body.public-page .paypal-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+body.public-page .paypal-form__select {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+body.public-page .paypal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 176px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid rgba(0, 48, 135, 0.16);
+  border-radius: 999px;
+  background: #ffc439;
+  color: #003087;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.public-page .paypal-btn:hover {
+  background: #f5ba2e;
+}
+
+body.public-page .paypal-btn:active {
+  background: #eeb01f;
+}
+
+body.public-page .paypal-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(101, 102, 152, 0.35);
 }
 
 /* ---------- Code and preformatted stats ---------- */

@@ -15,8 +15,9 @@ return [
     // responsive horizontal unit on large screens.
     'banner' => [
         'enabled' => true,
-        'client' => 'ca-pub-2284134385991293',
-        'slot' => '6615745437',
+        // Fill these in from the AdSense ad unit.
+        'client' => 'ca-pub-XXXXXXXXXXXXXXXX',
+        'slot' => '0000000000',
         'format' => 'auto',
         'full_width_responsive' => true,
         'mobile' => [

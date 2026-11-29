@@ -232,6 +232,7 @@
     loginUsername: document.getElementById("login-username"),
     loginPassword: document.getElementById("login-password"),
     logoutBtn: document.getElementById("logout-btn"),
+    donateBtn: document.getElementById("donate-btn"),
     loadingBar: document.getElementById("loading-bar"),
     toast: document.getElementById("toast"),
     addFlight: document.getElementById("add-flight"),
@@ -1275,6 +1276,13 @@
     // when the app is loaded with ?mapdebug=1.
     if (/[?&]mapdebug=1\b/.test(window.location.search)) {
       window.__openflightsMap = mapCtx;
+      window.__openflightsDebug = {
+        state: state,
+        openSheet: openSheet,
+        afterLogin: function () {
+          if (state.selfElite === "X") openSheet();
+        },
+      };
     }
   }
 
@@ -2644,6 +2652,13 @@
     },
   };
 
+  // Silver/Gold/Platinum are paid tiers; the Donate call to action only makes
+  // sense for everyone else (free accounts and the over-100-flights warning).
+  const ELITE_TIERS = { S: true, G: true, P: true };
+  function isEliteLevel(code) {
+    return ELITE_TIERS[code] === true;
+  }
+
   function eliteChip(code) {
     const meta = ELITE_META[code];
     if (!meta) return null;
@@ -2851,6 +2866,7 @@
     els.logoutBtn.hidden = !loggedIn;
     const actions = els.logoutBtn.closest(".sheet__section--actions");
     if (actions) actions.hidden = !loggedIn;
+    els.donateBtn.hidden = !loggedIn || isEliteLevel(state.selfElite);
     renderSheetElite(loggedIn);
   }
 
@@ -2927,6 +2943,12 @@
       closeSheet();
       toast("Logged in as " + state.username + ".");
       await loadAll();
+      // Free accounts over the flight limit carry the "X" warning level; point
+      // them at the account sheet (with its Donate CTA) as soon as they sign in.
+      // Check after loadAll() because map.php re-reads elite from the database.
+      if (state.selfElite === "X") {
+        openSheet();
+      }
     } else {
       const msg =
         resp && resp.message ? stripHtml(resp.message) : "Login failed.";

@@ -2,9 +2,10 @@
 require_once "./php/locale.php";
 require_once "./php/db_pdo.php";
 require_once "./php/site.php";
+require_once "./php/paypal.php";
 
 function payPalOutput($short = true) {
-?>
+    ?>
     <table class="donate-support">
         <tr>
             <td><p>
@@ -22,33 +23,35 @@ function payPalOutput($short = true) {
             ?>
             </p></td>
             <td>
-                <form action="https://www.paypal.com/cgi-bin/webscr" method="post">
-                    <input type="hidden" name="cmd" value="_s-xclick">
-                    <input type="hidden" name="hosted_button_id" value="S9DFF2L4BA56L">
-                    <table>
-                        <tr>
-                            <td>
-                                <input type="hidden" name="on0" value="<?php
-                                    echo _('Support OpenFlights'); ?>"><?php echo _('Support OpenFlights'); ?>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <select name="os0">
-                                    <option value="<?php echo _('Small Donation');
-                                    ?>"><?php echo _('Small Donation $20.00 USD'); ?></option>
-                                    <option value="<?php echo _('Donation');
-                                    ?>" selected><?php echo _('Donation $50.00 USD'); ?></option>
-                                    <option value="<?php echo _('Combo Donation');
-                                    ?>"><?php echo _('Combo Donation $100.00 USD'); ?></option>
-                                </select>
-                            </td>
-                        </tr>
-                    </table>
-                    <input type="hidden" name="currency_code" value="USD">
-                    <input type="image" src="https://www.paypalobjects.com/en_GB/SG/i/btn/btn_buynowCC_LG.gif" border="0" name="submit" alt="PayPal — The safer, easier way to pay online.">
-                    <img alt="" border="0" src="https://www.paypalobjects.com/en_GB/i/scr/pixel.gif" width="1" height="1">
-                </form>
+                <?php
+                paypal_button(
+                    'S9DFF2L4BA56L',
+                    [
+                        'on0' => _('Support OpenFlights'),
+                        'currency_code' => 'USD',
+                    ],
+                    _('Donate with PayPal'),
+                    [
+                        'name' => 'os0',
+                        'label' => _('Support OpenFlights'),
+                        'options' => [
+                            [
+                                'value' => _('Small Donation'),
+                                'label' => _('Small Donation $20.00 USD'),
+                            ],
+                            [
+                                'value' => _('Donation'),
+                                'label' => _('Donation $50.00 USD'),
+                                'selected' => true,
+                            ],
+                            [
+                                'value' => _('Combo Donation'),
+                                'label' => _('Combo Donation $100.00 USD'),
+                            ],
+                        ],
+                    ]
+                );
+                ?>
 
             </td>
         </tr>

@@ -3,19 +3,7 @@
 require_once "./php/locale.php";
 require_once "./php/db_pdo.php";
 require_once "./php/site.php";
-
-function payPalOutput($buttonId){
-    ?>
-    <form action="https://www.paypal.com/cgi-bin/webscr" method="post">
-    <input type="hidden" name="cmd" value="_s-xclick">
-    <input type="hidden" name="hosted_button_id" value="<?php echo $buttonId; ?>">
-    <input type="hidden" name="on0" value="Username">
-    <input type="hidden" name="os0" value="<?php echo $_SESSION["name"] ?? ''; ?>">
-    <input type="image" src="https://www.paypalobjects.com/en_US/i/btn/btn_buynowCC_LG.gif" border="0" name="submit" alt="PayPal - The safer, easier way to pay online!">
-    <img alt="" border="0" src="https://www.paypalobjects.com/en_GB/i/scr/pixel.gif" width="1" height="1">
-    </form>
-    <?php
-}
+require_once "./php/paypal.php";
 ?>
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <html>
@@ -47,7 +35,7 @@ function payPalOutput($buttonId){
 
         <table class="elite-levels">
           <tr class="donate">
-          <td class="donate"><b><?php echo _('Violet'); ?></b><br>
+          <td class="donate donate--level"><b><?php echo _('Violet'); ?></b><br>
             <img src="/img/icon-warning.png" alt="<?php echo _('Warning'); ?>" width=34 height=34>
           </td>
           <td class="donate2">
@@ -56,7 +44,7 @@ function payPalOutput($buttonId){
           <td class="donate"><i><?php echo _('Free'); ?></i></td>
         </tr>
         <tr class="donate">
-          <td class="donate"><b><?php echo _('Silver'); ?></b><br>
+          <td class="donate donate--level"><b><?php echo _('Silver'); ?></b><br>
             <img src="/img/elite-chip-silver.svg" alt="<?php echo _('Silver Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
@@ -65,14 +53,14 @@ function payPalOutput($buttonId){
               <li><?php echo _('No reminders or full-page ads when logging in.'); ?></li>
               <li><?php echo _('No warning icon on your profile.'); ?></li>
             </ul>
-          </td><td class="donate">
+          </td><td class="donate donate--price">
             <b><?php echo _('US$12/year'); ?></b>
-          </td><td class="donate">
-            <?php payPalOutput('3X88LMPUUXD26'); ?>
+          </td><td class="donate donate--action">
+            <?php paypal_button('3X88LMPUUXD26', ['on0' => 'Username', 'os0' => $_SESSION['name'] ?? ''], _('Donate with PayPal')); ?>
           </td>
         </tr>
         <tr>
-          <td class="donate"><b><?php echo _('Gold'); ?></b><br>
+          <td class="donate donate--level"><b><?php echo _('Gold'); ?></b><br>
             <img src="/img/elite-chip-gold.svg" alt="<?php echo _('Gold Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
@@ -82,15 +70,14 @@ function payPalOutput($buttonId){
               <li><?php echo _('Password-protect your private profile, so you can share it with friends.'); ?></li>
               <li><?php echo _('Dedicated mail address for support.'); ?></li>
             </ul>
-          </td><td class="donate">
+          </td><td class="donate donate--price">
             <b><?php echo _('US$24/year'); ?></b>
-          </td>
-          <td class="donate">
-            <?php payPalOutput('CF6B9GXAHY4ML'); ?>
+          </td><td class="donate donate--action">
+            <?php paypal_button('CF6B9GXAHY4ML', ['on0' => 'Username', 'os0' => $_SESSION['name'] ?? ''], _('Donate with PayPal')); ?>
           </td>
         </tr>
         <tr>
-          <td class="donate"><b><?php echo _('Platinum'); ?></b><br>
+          <td class="donate donate--level"><b><?php echo _('Platinum'); ?></b><br>
             <img src="/img/elite-chip-platinum.svg" alt="<?php echo _('Platinum Elite'); ?>" width=40 height=40>
           </td>
           <td class="donate2">
@@ -99,10 +86,10 @@ function payPalOutput($buttonId){
               <li><?php echo _('Priority handling for bug reports and feature requests.'); ?></li>
               <li><?php echo _('Access to future versions before public release.'); ?></li>
             </ul>
-          </td><td class="donate">
+          </td><td class="donate donate--price">
             <b><?php echo _('US$48/year'); ?></b>
-          </td><td class="donate">
-            <?php payPalOutput('TST2ERUAQDU4G'); ?>
+          </td><td class="donate donate--action">
+            <?php paypal_button('TST2ERUAQDU4G', ['on0' => 'Username', 'os0' => $_SESSION['name'] ?? ''], _('Donate with PayPal')); ?>
         </td>
         </tr>
         </table>

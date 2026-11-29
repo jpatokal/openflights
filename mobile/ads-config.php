@@ -15,8 +15,10 @@ $defaults = [
     'enabled' => false,
     'banner' => [
         'enabled' => true,
-        'client' => 'ca-pub-2284134385991293',
-        'slot' => '6615745437',
+        // Deployment-specific AdSense identifiers. Leave empty in the repo;
+        // set them in the gitignored ads-config.local.php.
+        'client' => '',
+        'slot' => '',
         'format' => 'auto',
         'full_width_responsive' => true,
         'mobile' => [

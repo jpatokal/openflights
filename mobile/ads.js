@@ -8,7 +8,8 @@
  *
  * Configuration comes from `ads-config.php`, which sets
  * `window.OpenFlightsAdsConfig` before this file runs. When that object is
- * absent the module stays disabled.
+ * absent, or when the deployment has not supplied an AdSense client/slot via
+ * `ads-config.local.php`, the module stays disabled.
  *
  * URL overrides:
  *   ?noads=1               always off, regardless of config
@@ -28,8 +29,9 @@
     enabled: false,
     banner: {
       enabled: true,
-      client: "ca-pub-2284134385991293",
-      slot: "6615745437",
+      // Deployment-specific AdSense identifiers; supplied by ads-config.local.php.
+      client: "",
+      slot: "",
       format: "auto",
       fullWidthResponsive: true,
       // Phones use a fixed 320x50 banner so the pane stays minimal; the
@@ -96,9 +98,15 @@
     return "all";
   }
 
+  function isConfigured() {
+    return !!(config.banner.client && config.banner.slot);
+  }
+
   function canShow(kind) {
     if (!isEnabled() || kind !== "banner") return false;
-    return config.banner.enabled !== false && tier() !== "none";
+    return (
+      isConfigured() && config.banner.enabled !== false && tier() !== "none"
+    );
   }
 
   function adsenseScriptUrl() {
@@ -109,7 +117,7 @@
   }
 
   function ensureAdsenseScript() {
-    if (!networkAllowed) return;
+    if (!networkAllowed || !isConfigured()) return;
     if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
     const script = document.createElement("script");
     script.async = true;
@@ -188,7 +196,7 @@
   }
 
   function refresh() {
-    if (!isEnabled() || tier() === "none") {
+    if (!isEnabled() || !isConfigured() || tier() === "none") {
       removeBanner();
       return;
     }

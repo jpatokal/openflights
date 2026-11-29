@@ -7,6 +7,54 @@
  */
 
 const h = require("../lib/harness");
+const childProcess = require("child_process");
+
+// The elite-level test flips the disposable account's tier in the database.
+// Every value is overridable so the suite works against non-default stacks.
+const TEST_USER = process.env.MOBILE_TEST_USER || "mobiletest";
+const DB_CONTAINER = process.env.MOBILE_TEST_DB_CONTAINER || "openflights-db";
+const DB_NAME = process.env.MOBILE_TEST_DB || "flightdb2";
+const DB_USER = process.env.MOBILE_TEST_DB_USER || "root";
+
+function setElite(level) {
+  const sql =
+    "UPDATE users SET elite='" + level + "' WHERE name='" + TEST_USER + "'";
+  childProcess.execSync(
+    "docker exec -i " +
+      DB_CONTAINER +
+      " mysql -u" +
+      DB_USER +
+      " " +
+      DB_NAME +
+      ' -e "' +
+      sql +
+      '"',
+    { stdio: "ignore", timeout: 15000 }
+  );
+}
+
+function canSetElite() {
+  try {
+    childProcess.execSync(
+      "docker exec -i " +
+        DB_CONTAINER +
+        " mysql -u" +
+        DB_USER +
+        " " +
+        DB_NAME +
+        ' -e "SELECT 1"',
+      { stdio: "ignore", timeout: 15000 }
+    );
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Ask the app to reload through a filter change (avoids a page reload).
+async function reloadUser(page) {
+  await h.click(page, "#clear-filters");
+}
 
 module.exports = [
   {
@@ -458,7 +506,7 @@ module.exports = [
     },
   },
   {
-    name: "auth sheet: shows only log out when signed in",
+    name: "auth sheet: shows account actions when signed in",
     async run({ page }) {
       await h.click(page, "#user-chip");
       await page.waitForSelector("#user-sheet:not([hidden])");
@@ -477,6 +525,81 @@ module.exports = [
       h.assert(chipState.self, "signed-in chip is marked as self");
       h.assert(!chipState.login, "signed-in chip drops the login styling");
       await h.click(page, "#sheet-close");
+    },
+  },
+  {
+    name: "donate: shown for free users and opens /donate in a new tab",
+    async run({ page }) {
+      await h.click(page, "#user-chip");
+      await page.waitForSelector("#user-sheet:not([hidden])");
+      const donate = await page.$eval("#donate-btn", (el) => ({
+        hidden: el.hidden,
+        href: el.getAttribute("href"),
+        target: el.getAttribute("target"),
+        rel: el.getAttribute("rel"),
+      }));
+      h.assert(!donate.hidden, "donate link visible for a free account");
+      h.assert(/\/donate$/.test(donate.href), "donate links to /donate");
+      h.assertEqual(donate.target, "_blank", "donate opens a new tab");
+      h.assert(/\bnoopener\b/.test(donate.rel || ""), "donate rel=noopener");
+      await h.click(page, "#sheet-close");
+    },
+  },
+  {
+    name: "donate: hidden for paid elite levels",
+    skip: () => !canSetElite(),
+    async run({ page }) {
+      await setElite("G");
+      try {
+        await reloadUser(page);
+        await page.waitForSelector("#user-chip .elite-chip--gold", {
+          timeout: 15000,
+        });
+        await h.click(page, "#user-chip");
+        await page.waitForSelector("#user-sheet:not([hidden])");
+        h.assert(
+          await page.$eval("#donate-btn", (el) => el.hidden),
+          "donate link hidden for gold elite"
+        );
+        await h.click(page, "#sheet-close");
+      } finally {
+        await setElite("");
+        await reloadUser(page);
+        await page.waitForFunction(
+          () => !document.querySelector("#user-chip .elite-chip"),
+          { timeout: 15000 }
+        );
+      }
+    },
+  },
+  {
+    name: "account sheet: opens automatically for the X warning level",
+    async run({ page }) {
+      const available = await page.evaluate(() => !!window.__openflightsDebug);
+      h.assert(available, "debug handle available (?mapdebug=1)");
+      try {
+        await page.evaluate(() => {
+          window.__openflightsDebug.state.selfElite = "X";
+          window.__openflightsDebug.afterLogin();
+        });
+        await page.waitForSelector("#user-sheet:not([hidden])", {
+          timeout: 10000,
+        });
+        h.assert(
+          !(await page.$eval("#donate-btn", (el) => el.hidden)),
+          "donate visible for the warning level"
+        );
+        h.assertEqual(
+          await page.$eval("#sheet-elite-name", (el) => el.textContent.trim()),
+          "Account warning",
+          "warning note rendered in the auto-opened sheet"
+        );
+      } finally {
+        await page.evaluate(() => {
+          window.__openflightsDebug.state.selfElite = "";
+        });
+        await h.click(page, "#sheet-close");
+      }
     },
   },
   {

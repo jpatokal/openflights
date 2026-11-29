@@ -14,13 +14,23 @@ const h = require("../lib/harness");
 const WIDE = { width: 1280, height: 900 };
 const NARROW = { width: 390, height: 844 };
 
+const TEST_AD_CONFIG = {
+  enabled: true,
+  banner: { client: "ca-pub-test", slot: "test-slot" },
+};
+
 function withQuery(url, query) {
   return url + (url.indexOf("?") === -1 ? "?" : "&") + query;
 }
 
-async function openPage(browser, url, viewport) {
+async function openPage(browser, url, viewport, adsConfig) {
   const page = await browser.newPage();
   if (viewport) await page.setViewport(viewport);
+  if (adsConfig) {
+    await page.evaluateOnNewDocument((config) => {
+      window.OpenFlightsAdsConfig = config;
+    }, adsConfig);
+  }
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -156,7 +166,8 @@ module.exports = [
       const { page, errors } = await openPage(
         browser,
         withQuery(mobileUrl, "mapdebug=1&ads=1&noads=1"),
-        WIDE
+        WIDE,
+        TEST_AD_CONFIG
       );
       try {
         const result = await page.evaluate(adState);
@@ -176,12 +187,35 @@ module.exports = [
     },
   },
   {
+    name: "ads: enabled ads without identifiers render nothing",
+    async run({ browser, mobileUrl }) {
+      const { page, errors } = await openPage(
+        browser,
+        withQuery(mobileUrl, "mapdebug=1&ads=1"),
+        WIDE,
+        { enabled: true, banner: { client: "", slot: "" } }
+      );
+      try {
+        await h.sleep(300);
+        const result = await page.evaluate(adState);
+        h.assert(!result.banner, "no banner without a client/slot");
+        h.assertEqual(result.ins, null, "no AdSense unit");
+        h.assert(!result.script, "no AdSense script");
+        h.assertEqual(result.external, 0, "no ad-network requests");
+        h.assertEqual(errors.length, 0, "no page errors: " + errors.join("; "));
+      } finally {
+        await page.close();
+      }
+    },
+  },
+  {
     name: "ads: a signed-out user gets the AdSense banner on large screens",
     async run({ browser, mobileUrl }) {
       const { page, errors } = await openPage(
         browser,
         withQuery(mobileUrl, "mapdebug=1&ads=1"),
-        WIDE
+        WIDE,
+        TEST_AD_CONFIG
       );
       try {
         await page.waitForSelector(".ad-banner ins.adsbygoogle", {
@@ -256,7 +290,8 @@ module.exports = [
       const { page, errors } = await openPage(
         browser,
         withQuery(mobileUrl, "mapdebug=1&ads=1"),
-        NARROW
+        NARROW,
+        TEST_AD_CONFIG
       );
       try {
         await page.waitForSelector(".ad-banner ins.adsbygoogle", {
@@ -337,7 +372,8 @@ module.exports = [
         const { page, errors } = await openPage(
           browser,
           withQuery(mobileUrl, "mapdebug=1&ads=1&elite=" + item.code),
-          NARROW
+          NARROW,
+          TEST_AD_CONFIG
         );
         try {
           if (item.banner) {
@@ -397,7 +433,8 @@ module.exports = [
         const { page, errors } = await openPage(
           browser,
           withQuery(mobileUrl, "mapdebug=1&ads=1&elite=" + item.code),
-          WIDE
+          WIDE,
+          TEST_AD_CONFIG
         );
         try {
           if (item.banner) {

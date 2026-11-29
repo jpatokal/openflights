@@ -800,6 +800,9 @@ body {
 }
 .sheet__section--actions {
   flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .sheet__section[hidden] {
   display: none;
@@ -892,6 +895,8 @@ body {
   padding: 11px 16px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  text-align: center;
+  text-decoration: none;
   transition: background 0.15s ease;
 }
 .btn:hover {
