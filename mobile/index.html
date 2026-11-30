@@ -307,12 +307,35 @@
               placeholder="Search flights…"
               aria-label="Search flights"
             />
-            <select id="flight-sort" class="select" aria-label="Sort flights">
-              <option value="date-desc">Newest first</option>
-              <option value="date-asc">Oldest first</option>
-              <option value="distance-desc">Longest first</option>
-              <option value="distance-asc">Shortest first</option>
-            </select>
+            <div class="sort-control">
+              <select
+                id="flight-sort"
+                class="select"
+                aria-label="Sort by column"
+              >
+                <option value="date">Date</option>
+                <option value="from">From</option>
+                <option value="to">To</option>
+                <option value="number">Nr.</option>
+                <option value="distance">Distance</option>
+                <option value="time">Time</option>
+                <option value="carrier">Carrier</option>
+                <option value="vehicle">Vehicle</option>
+                <option value="seat">Seat</option>
+                <option value="class">Class</option>
+                <option value="reason">Reason</option>
+                <option value="trip">Trip</option>
+              </select>
+              <button
+                id="flight-sort-dir"
+                class="sort-dir"
+                type="button"
+                aria-label="Sort Date: Newest first"
+                title="Sort Date: Newest first"
+              >
+                ↓
+              </button>
+            </div>
           </div>
           <div id="airport-filter" class="airport-filter" hidden>
             <span id="airport-filter-text" class="airport-filter__text"></span>

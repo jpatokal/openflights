@@ -7,6 +7,48 @@
 
 const h = require("../lib/harness");
 
+// Assert a rendered column is ordered, with empty values always at the end.
+function assertEmptyLast(values, ascending, label) {
+  let seenEmpty = false;
+  let prev = null;
+  values.forEach(function (value, index) {
+    if (value === "") {
+      seenEmpty = true;
+      return;
+    }
+    h.assert(
+      !seenEmpty,
+      label + ": non-empty value after empty at row " + index
+    );
+    if (prev !== null) {
+      const cmp = prev.localeCompare(value, undefined, {
+        sensitivity: "base",
+        numeric: true,
+      });
+      if (ascending) {
+        h.assert(cmp <= 0, label + ": out of ascending order at row " + index);
+      } else {
+        h.assert(cmp >= 0, label + ": out of descending order at row " + index);
+      }
+    }
+    prev = value;
+  });
+}
+
+async function ensureSortDir(page, dir) {
+  const want = dir === "asc" ? "↑" : "↓";
+  const current = await page.$eval("#flight-sort-dir", (el) =>
+    el.textContent.trim()
+  );
+  if (current !== want) await h.click(page, "#flight-sort-dir");
+  await page.waitForFunction(
+    (glyph) =>
+      document.getElementById("flight-sort-dir").textContent.trim() === glyph,
+    { timeout: 5000 },
+    want
+  );
+}
+
 module.exports = [
   {
     name: "boot: app shell renders in demo mode",
@@ -324,19 +366,19 @@ module.exports = [
         before
       );
 
-      await page.select("#flight-sort", "date-asc");
-      await page.waitForFunction(() => {
-        const dates = Array.from(
-          document.querySelectorAll(".flight-card__date")
-        ).map((el) => el.textContent.trim().slice(0, 10));
-        if (dates.length === 0) return false;
-        for (let i = 1; i < dates.length; i++) {
-          if (dates[i] < dates[i - 1]) return false;
-        }
-        return true;
-      });
-
-      await page.select("#flight-sort", "date-desc");
+      // Date sorting uses the column select plus the direction toggle. Ensure
+      // the toolbar starts on Date/newest-first, then flip to ascending.
+      await page.select("#flight-sort", "date");
+      await page.waitForFunction(
+        () => document.getElementById("flight-sort").value === "date"
+      );
+      if (
+        (await page.$eval("#flight-sort-dir", (el) =>
+          el.textContent.trim()
+        )) !== "↓"
+      ) {
+        await h.click(page, "#flight-sort-dir");
+      }
       await page.waitForFunction(() => {
         const dates = Array.from(
           document.querySelectorAll(".flight-card__date")
@@ -347,6 +389,175 @@ module.exports = [
         }
         return true;
       });
+
+      await h.click(page, "#flight-sort-dir");
+      await page.waitForFunction(() => {
+        const dates = Array.from(
+          document.querySelectorAll(".flight-card__date")
+        ).map((el) => el.textContent.trim().slice(0, 10));
+        if (dates.length === 0) return false;
+        for (let i = 1; i < dates.length; i++) {
+          if (dates[i] < dates[i - 1]) return false;
+        }
+        return true;
+      });
+    },
+  },
+  {
+    name: "flights: desktop column headers sort both ways",
+    async run({ page }) {
+      const NARROW = { width: 390, height: 844 };
+      const WIDE = { width: 1280, height: 900 };
+      try {
+        await h.showFlightsView(page);
+        await page.setViewport(WIDE);
+        // Entering pane layout keeps the current view open; Flights then fills
+        // the wide container so the sticky header row is rendered.
+        await page.waitForFunction(
+          () =>
+            document.body.classList.contains("pane-layout") &&
+            document
+              .getElementById("view-flights")
+              .classList.contains("is-open"),
+          { timeout: 20000 }
+        );
+        await page.waitForFunction(
+          () => {
+            const list = document.getElementById("flight-list");
+            return list && list.getBoundingClientRect().width >= 1050;
+          },
+          { timeout: 20000 }
+        );
+
+        // Mode and Note are not sortable and must not be buttons.
+        const plain = await page.evaluate(() => {
+          const mode = document.querySelector("#flight-list .flight-col--mode");
+          const note = document.querySelector("#flight-list .flight-col--note");
+          return {
+            modeTag: mode && mode.tagName,
+            noteTag: note && note.tagName,
+            modeSort: mode && mode.hasAttribute("data-sort"),
+            noteSort: note && note.hasAttribute("data-sort"),
+          };
+        });
+        h.assertEqual(plain.modeTag, "SPAN", "Mode header is not a button");
+        h.assertEqual(plain.noteTag, "SPAN", "Note header is not a button");
+        h.assert(
+          !plain.modeSort && !plain.noteSort,
+          "Mode and Note have no sort key"
+        );
+
+        const codes = () =>
+          page.$$eval("#flight-list .flight-card__from", (els) =>
+            els.map((el) => el.textContent.trim())
+          );
+
+        await h.click(page, '#flight-list [data-sort="from"]');
+        await page.waitForFunction(() => {
+          const head = document.querySelector(
+            '#flight-list [data-sort="from"]'
+          );
+          const cell = head && head.closest('[role="columnheader"]');
+          return cell && cell.getAttribute("aria-sort") === "ascending";
+        });
+        const asc = await codes();
+        h.assert(asc.length > 1, "enough rows to sort by From");
+        for (let i = 1; i < asc.length; i++) {
+          h.assert(
+            asc[i - 1] <= asc[i],
+            "From ascending at row " + i + ": " + asc[i - 1] + ", " + asc[i]
+          );
+        }
+
+        await h.click(page, '#flight-list [data-sort="from"]');
+        await page.waitForFunction(() => {
+          const head = document.querySelector(
+            '#flight-list [data-sort="from"]'
+          );
+          const cell = head && head.closest('[role="columnheader"]');
+          return cell && cell.getAttribute("aria-sort") === "descending";
+        });
+        const desc = await codes();
+        for (let i = 1; i < desc.length; i++) {
+          h.assert(
+            desc[i - 1] >= desc[i],
+            "From descending at row " + i + ": " + desc[i - 1] + ", " + desc[i]
+          );
+        }
+      } finally {
+        await page.setViewport(NARROW);
+        await page.waitForFunction(
+          () => !document.body.classList.contains("pane-layout"),
+          { timeout: 10000 }
+        );
+      }
+    },
+  },
+  {
+    name: "flights: class sorts in domain order",
+    async run({ page }) {
+      await h.showFlightsView(page);
+      await page.select("#flight-sort", "class");
+      await ensureSortDir(page, "asc");
+
+      const labels = await page.$$eval(
+        "#flight-list .flight-card__class",
+        (els) => els.map((el) => el.textContent.trim())
+      );
+      const order = {
+        Economy: 1,
+        "Premium Economy": 2,
+        Business: 3,
+        First: 4,
+      };
+      let last = 0;
+      labels.forEach(function (label, index) {
+        h.assert(
+          order[label],
+          "known class label at row " + index + ": " + label
+        );
+        h.assert(
+          order[label] >= last,
+          "Class domain order at row " + index + ": " + label
+        );
+        last = order[label];
+      });
+    },
+  },
+  {
+    name: "flights: empty values sort last in both directions",
+    async run({ page }) {
+      await h.showFlightsView(page);
+      const seats = () =>
+        page.$$eval("#flight-list .flight-card__seat", (els) =>
+          els.map((el) =>
+            el.textContent
+              .trim()
+              .replace(/^Seat\s*/, "")
+              .trim()
+          )
+        );
+
+      await page.select("#flight-sort", "seat");
+      await ensureSortDir(page, "asc");
+      const ascending = await seats();
+      h.assert(
+        ascending.some((value) => value === ""),
+        "demo data has an empty seat"
+      );
+      h.assert(
+        ascending.some((value) => value !== ""),
+        "demo data has a non-empty seat"
+      );
+      assertEmptyLast(ascending, true, "Seat ascending");
+
+      await ensureSortDir(page, "desc");
+      const descending = await seats();
+      assertEmptyLast(descending, false, "Seat descending");
+
+      // Leave the log on its default ordering for later tests.
+      await page.select("#flight-sort", "date");
+      await ensureSortDir(page, "desc");
     },
   },
   {

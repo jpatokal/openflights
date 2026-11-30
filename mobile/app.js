@@ -125,7 +125,8 @@
     paneMaximized: null,
     paneSnapshot: null,
     flightsQuery: "",
-    flightsSort: "date-desc",
+    flightSortKey: "date",
+    flightSortDir: "desc",
     airportFilter: null, // { apid, code, name }
     mapInitialized: false,
     loading: false,
@@ -201,6 +202,7 @@
     flightCount: document.getElementById("flight-count"),
     flightSearch: document.getElementById("flight-search"),
     flightSort: document.getElementById("flight-sort"),
+    flightSortDir: document.getElementById("flight-sort-dir"),
     airportFilter: document.getElementById("airport-filter"),
     airportFilterText: document.getElementById("airport-filter-text"),
     airportFilterClear: document.getElementById("airport-filter-clear"),
@@ -977,26 +979,176 @@
     return (f.date || "") + " " + (f.srcTime || "00:00");
   }
 
-  function flightComparator(sort) {
-    switch (sort) {
-      case "date-asc":
-        return function (a, b) {
-          return dateKey(a).localeCompare(dateKey(b));
-        };
-      case "distance-desc":
-        return function (a, b) {
-          return num(b.distance) - num(a.distance);
-        };
-      case "distance-asc":
-        return function (a, b) {
-          return num(a.distance) - num(b.distance);
-        };
-      case "date-desc":
-      default:
-        return function (a, b) {
-          return dateKey(b).localeCompare(dateKey(a));
-        };
+  // --------------------------------------------------------------------------
+  // Flight sorting
+  // --------------------------------------------------------------------------
+  const SORT_COLUMN_LABELS = {
+    date: "Date",
+    from: "From",
+    to: "To",
+    number: "Nr.",
+    distance: "Distance",
+    time: "Time",
+    carrier: "Carrier",
+    vehicle: "Vehicle",
+    seat: "Seat",
+    class: "Class",
+    reason: "Reason",
+    trip: "Trip",
+  };
+  // Class has a meaningful domain order rather than alphabetical.
+  const CLASS_ORDER = { "": 0, Y: 1, P: 2, C: 3, F: 4 };
+  // Columns whose natural direction is descending (newest/longest first).
+  const DESCENDING_SORT_KEYS = { date: true, distance: true, time: true };
+
+  function defaultSortDir(key) {
+    return DESCENDING_SORT_KEYS[key] ? "desc" : "asc";
+  }
+
+  function parseDurationMinutes(value) {
+    const m = /^\s*(\d+):([0-5]\d)\s*$/.exec(String(value || ""));
+    if (!m) return null;
+    const minutes = +m[1] * 60 + +m[2];
+    return minutes > 0 ? minutes : null;
+  }
+
+  function parseNumberOrNull(value) {
+    if (value == null || value === "") return null;
+    const n = parseFloat(value);
+    return isNaN(n) ? null : n;
+  }
+
+  function textSort(value) {
+    const text = String(value == null ? "" : value).trim();
+    return { value: text, empty: !text };
+  }
+
+  // Extractors return { value, empty }. Empty values always sort last, so they
+  // carry an explicit flag instead of relying on the value itself.
+  const FLIGHT_SORT_KEYS = {
+    date: function (f) {
+      return { value: dateKey(f), empty: !f.date };
+    },
+    from: function (f) {
+      return textSort(f.srcCode);
+    },
+    to: function (f) {
+      return textSort(f.dstCode);
+    },
+    number: function (f) {
+      const no = displayFlightNo(f);
+      return textSort(no === "—" ? "" : no);
+    },
+    distance: function (f) {
+      const n = parseNumberOrNull(f.distance);
+      return { value: n == null ? 0 : n, empty: n == null };
+    },
+    time: function (f) {
+      const n = parseDurationMinutes(f.duration);
+      return { value: n == null ? 0 : n, empty: n == null };
+    },
+    carrier: function (f) {
+      return textSort(airlineName(f));
+    },
+    vehicle: function (f) {
+      return textSort(vehicleLabel(f));
+    },
+    seat: function (f) {
+      return textSort(f.seat);
+    },
+    class: function (f) {
+      const code = f.class || "";
+      return { value: CLASS_ORDER[code] || 0, empty: !code };
+    },
+    reason: function (f) {
+      return textSort(REASON_NAMES[f.reason] || f.reason || "");
+    },
+    trip: function (f) {
+      return textSort(tripName(f));
+    },
+  };
+
+  function compareSortValues(a, b) {
+    if (typeof a === "number" && typeof b === "number") {
+      return a === b ? 0 : a < b ? -1 : 1;
     }
+    return String(a).localeCompare(String(b), undefined, {
+      sensitivity: "base",
+      numeric: true,
+    });
+  }
+
+  function flightComparator() {
+    const extract =
+      FLIGHT_SORT_KEYS[state.flightSortKey] || FLIGHT_SORT_KEYS.date;
+    const factor = state.flightSortDir === "asc" ? 1 : -1;
+    return function (a, b) {
+      const av = extract(a);
+      const bv = extract(b);
+      // Empties last in both directions.
+      if (av.empty !== bv.empty) return av.empty ? 1 : -1;
+      if (!av.empty) {
+        const cmp = compareSortValues(av.value, bv.value);
+        if (cmp) return cmp * factor;
+      }
+      // Tie-breaker: newest first, then fid for deterministic output.
+      const dateCmp = dateKey(b).localeCompare(dateKey(a));
+      if (dateCmp) return dateCmp;
+      return num(a.fid) - num(b.fid);
+    };
+  }
+
+  function flightSortDirectionLabel(key, dir) {
+    const asc = dir === "asc";
+    switch (key) {
+      case "date":
+        return asc ? "Oldest first" : "Newest first";
+      case "distance":
+      case "time":
+        return asc ? "Shortest first" : "Longest first";
+      case "class":
+        return asc ? "Economy → First" : "First → Economy";
+      default:
+        return asc ? "A → Z" : "Z → A";
+    }
+  }
+
+  function syncFlightSortControls() {
+    const key = state.flightSortKey;
+    const dir = state.flightSortDir;
+    if (els.flightSort) els.flightSort.value = key;
+    if (els.flightSortDir) {
+      els.flightSortDir.textContent = dir === "asc" ? "↑" : "↓";
+      const label = SORT_COLUMN_LABELS[key] || "column";
+      const hint = "Sort " + label + ": " + flightSortDirectionLabel(key, dir);
+      els.flightSortDir.setAttribute("aria-label", hint);
+      els.flightSortDir.title = hint;
+    }
+  }
+
+  function applyFlightSort(key, dir) {
+    if (key && FLIGHT_SORT_KEYS[key]) state.flightSortKey = key;
+    if (dir === "asc" || dir === "desc") state.flightSortDir = dir;
+    syncFlightSortControls();
+    renderFlightList();
+  }
+
+  function toggleFlightSortDirection() {
+    applyFlightSort(
+      state.flightSortKey,
+      state.flightSortDir === "asc" ? "desc" : "asc"
+    );
+  }
+
+  function sortFlightsByColumn(key) {
+    if (!FLIGHT_SORT_KEYS[key]) return;
+    const dir =
+      key === state.flightSortKey
+        ? state.flightSortDir === "asc"
+          ? "desc"
+          : "asc"
+        : defaultSortDir(key);
+    applyFlightSort(key, dir);
   }
 
   function getFilteredFlights() {
@@ -1021,7 +1173,7 @@
         return flightSearchKey(f).indexOf(q) !== -1;
       });
     }
-    list.sort(flightComparator(state.flightsSort));
+    list.sort(flightComparator());
     return list;
   }
 
@@ -1043,85 +1195,205 @@
     return svg;
   }
 
+  function flightHeader() {
+    const columns = [
+      { col: "mode", label: "" },
+      { col: "from", label: "From", sort: "from" },
+      { col: "to", label: "To", sort: "to" },
+      { col: "no", label: "Nr.", sort: "number" },
+      { col: "when", label: "Date", sort: "date" },
+      { col: "dist", label: "Dist", sort: "distance" },
+      { col: "duration", label: "Time", sort: "time" },
+      { col: "carrier", label: "Carrier", sort: "carrier" },
+      { col: "vehicle", label: "Vehicle", sort: "vehicle" },
+      { col: "seat", label: "Seat", sort: "seat" },
+      { col: "class", label: "Class", sort: "class" },
+      { col: "reason", label: "Reason", sort: "reason" },
+      { col: "trip", label: "Trip", sort: "trip" },
+      { col: "note", label: "Note" },
+    ];
+    const row = el("div", { class: "flight-row flight-row--head" });
+    row.setAttribute("role", "row");
+    columns.forEach(function (column) {
+      const classes = "flight-col flight-col--" + column.col;
+      if (!column.sort) {
+        const cell = el("span", {
+          class: "flight-head " + classes,
+          text: column.label,
+        });
+        cell.setAttribute("role", "columnheader");
+        row.appendChild(cell);
+        return;
+      }
+      const active = state.flightSortKey === column.sort;
+      const cell = el("span", {
+        class:
+          "flight-head flight-head--sortable" +
+          (active ? " is-active" : "") +
+          " " +
+          classes,
+      });
+      cell.setAttribute("role", "columnheader");
+      cell.setAttribute(
+        "aria-sort",
+        active
+          ? state.flightSortDir === "asc"
+            ? "ascending"
+            : "descending"
+          : "none"
+      );
+      const button = el("button", {
+        class: "flight-head__btn",
+        type: "button",
+        "data-sort": column.sort,
+        "aria-label": "Sort by " + column.label,
+      });
+      button.appendChild(document.createTextNode(column.label));
+      button.appendChild(
+        el("span", {
+          class: "sort-arrow",
+          "aria-hidden": "true",
+          text: active ? (state.flightSortDir === "asc" ? "▲" : "▼") : "",
+        })
+      );
+      button.addEventListener("click", function () {
+        sortFlightsByColumn(column.sort);
+      });
+      cell.appendChild(button);
+      row.appendChild(cell);
+    });
+    return row;
+  }
+
+  function flightTextCell(column, text) {
+    const cell = el("span", {
+      class:
+        "flight-card__cell flight-card__" +
+        column +
+        " flight-col flight-col--" +
+        column,
+      text: text == null ? "" : String(text),
+    });
+    cell.setAttribute("role", "cell");
+    return cell;
+  }
+
   function flightCard(f) {
     const future = isFuture(f.date);
     const editable = state.mode === "self";
     const cardNode = el("article", {
-      class: "flight-card" + (editable ? " is-editable" : ""),
+      class:
+        "flight-card flight-row" +
+        (editable ? " is-editable" : "") +
+        (future ? " is-future" : ""),
     });
+    cardNode.setAttribute("role", "row");
     if (editable) {
       cardNode.addEventListener("click", function () {
         openFlightEditor(f.fid);
       });
     }
 
-    const route = el("div", { class: "flight-card__route" }, [
-      modeIcon(f.mode),
-      el("span", { text: f.srcCode + " → " + f.dstCode }),
-    ]);
-    const date = el("div", {
-      class: "flight-card__date" + (future ? " is-future" : ""),
-      text: f.date + (f.srcTime ? " " + f.srcTime : ""),
+    const mode = el(
+      "span",
+      {
+        class:
+          "flight-card__cell flight-card__mode flight-col flight-col--mode",
+      },
+      [modeIcon(f.mode)]
+    );
+    mode.setAttribute("role", "cell");
+    cardNode.appendChild(mode);
+
+    const from = el("span", {
+      class: "flight-card__cell flight-card__from flight-col flight-col--from",
+      text: f.srcCode,
     });
-    const right = el("div", { class: "flight-card__right" }, [date]);
+    from.setAttribute("role", "cell");
+    const to = el("span", {
+      class: "flight-card__cell flight-card__to flight-col flight-col--to",
+      text: f.dstCode,
+    });
+    to.setAttribute("role", "cell");
+    cardNode.appendChild(
+      el("span", { class: "flight-card__route" }, [
+        from,
+        el("span", {
+          class: "flight-card__sep",
+          text: " → ",
+          "aria-hidden": "true",
+        }),
+        to,
+      ])
+    );
+
+    cardNode.appendChild(flightTextCell("no", displayFlightNo(f)));
+
+    const date = el("span", {
+      class: "flight-card__date" + (future ? " is-future" : ""),
+      text: f.date || "",
+    });
+    const when = el(
+      "span",
+      {
+        class:
+          "flight-card__cell flight-card__when flight-col flight-col--when",
+      },
+      [
+        date,
+        f.srcTime
+          ? el("span", { class: "flight-card__dep", text: f.srcTime })
+          : null,
+      ]
+    );
+    when.setAttribute("role", "cell");
+    cardNode.appendChild(when);
+
+    cardNode.appendChild(
+      el("span", { class: "flight-row__break", "aria-hidden": "true" })
+    );
+
+    cardNode.appendChild(
+      flightTextCell("dist", formatNumber(f.distance) + " " + unitSuffix())
+    );
+    cardNode.appendChild(flightTextCell("duration", f.duration || ""));
+    cardNode.appendChild(flightTextCell("carrier", airlineName(f)));
+    cardNode.appendChild(flightTextCell("vehicle", vehicleLabel(f)));
+
+    const seat = el(
+      "span",
+      {
+        class:
+          "flight-card__cell flight-card__seat flight-col flight-col--seat",
+      },
+      [
+        f.seat
+          ? el("span", { class: "flight-card__seat-label", text: "Seat " })
+          : null,
+        f.seat || null,
+      ]
+    );
+    seat.setAttribute("role", "cell");
+    cardNode.appendChild(seat);
+
+    cardNode.appendChild(
+      flightTextCell("class", CLASS_NAMES[f.class] || f.class || "")
+    );
+    cardNode.appendChild(
+      flightTextCell("reason", REASON_NAMES[f.reason] || f.reason || "")
+    );
+    cardNode.appendChild(flightTextCell("trip", tripName(f)));
+
+    // Notes are private annotations: only the owner sees them.
     if (editable) {
-      right.appendChild(
-        el("span", {
-          class: "flight-card__edit",
-          "aria-label": "Edit flight",
-          html: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
-        })
-      );
+      const note = el("span", {
+        class:
+          "flight-card__cell flight-card__note flight-col flight-col--note",
+        text: f.note || "",
+      });
+      note.setAttribute("role", "cell");
+      cardNode.appendChild(note);
     }
-    cardNode.appendChild(
-      el("div", { class: "flight-card__top" }, [route, right])
-    );
-
-    const metaParts = [];
-    metaParts.push(displayFlightNo(f));
-    const carrier = airlineName(f);
-    if (carrier) metaParts.push(carrier);
-    const vehicle = vehicleLabel(f);
-    if (vehicle) metaParts.push(vehicle);
-    metaParts.push(formatNumber(f.distance) + " " + unitSuffix());
-    if (f.duration) metaParts.push(f.duration + " h");
-    cardNode.appendChild(
-      el("div", {
-        class: "flight-card__meta",
-        text: metaParts.join(" · "),
-      })
-    );
-
-    const badges = [];
-    if (f.class)
-      badges.push(
-        el("span", { class: "badge", text: CLASS_NAMES[f.class] || f.class })
-      );
-    if (f.seatType)
-      badges.push(
-        el("span", {
-          class: "badge",
-          text: SEAT_NAMES[f.seatType] || f.seatType,
-        })
-      );
-    if (f.seat)
-      badges.push(el("span", { class: "badge", text: "Seat " + f.seat }));
-    if (f.reason)
-      badges.push(
-        el("span", { class: "badge", text: REASON_NAMES[f.reason] || f.reason })
-      );
-    const trip = tripName(f);
-    if (trip)
-      badges.push(el("span", { class: "badge badge--accent", text: trip }));
-    if (future) badges.push(el("span", { class: "badge", text: "Upcoming" }));
-    if (badges.length)
-      cardNode.appendChild(el("div", { class: "badges" }, badges));
-
-    // Notes are private annotations: only the owner sees them on cards.
-    if (f.note && state.mode === "self")
-      cardNode.appendChild(
-        el("div", { class: "flight-card__note", text: f.note })
-      );
 
     return cardNode;
   }
@@ -1175,11 +1447,18 @@
       return;
     }
 
+    const table = el("div", {
+      class: "flight-table",
+      role: "table",
+      "aria-label": "Flights",
+    });
+    table.appendChild(flightHeader());
     const frag = document.createDocumentFragment();
     list.forEach(function (f) {
       frag.appendChild(flightCard(f));
     });
-    els.flightList.appendChild(frag);
+    table.appendChild(frag);
+    els.flightList.appendChild(table);
   }
 
   // --------------------------------------------------------------------------
@@ -3148,9 +3427,9 @@
       renderFlightList();
     });
     els.flightSort.addEventListener("change", function () {
-      state.flightsSort = els.flightSort.value;
-      renderFlightList();
+      applyFlightSort(els.flightSort.value, state.flightSortDir);
     });
+    els.flightSortDir.addEventListener("click", toggleFlightSortDirection);
 
     // Flight editor
     Object.keys(MODE_NAMES).forEach(function (m) {
@@ -3212,6 +3491,7 @@
 
   async function init() {
     wireEvents();
+    syncFlightSortControls();
     // The map is the default tab; show it first so it initialises against a
     // visible, correctly-sized container, then load data (which redraws it).
     showView("map");
