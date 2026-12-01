@@ -927,6 +927,10 @@ body.pane-layout #view-flights .flights-toolbar {
   color: var(--text-muted);
   margin: 4px 0 12px;
 }
+.sheet__status a {
+  color: var(--primary);
+  font-weight: 600;
+}
 /* Larger elite badge shown at the top of the account sheet. */
 .sheet-elite {
   display: flex;
@@ -984,6 +988,189 @@ body.pane-layout #view-flights .flights-toolbar {
 }
 .sheet__section[hidden] {
   display: none;
+}
+
+/* The import browser anchors to the top so loading new data cannot move it. */
+.sheet--tripit {
+  top: 0;
+  bottom: auto;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  border-radius: 0 0 20px 20px;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sheet-down 0.22s ease;
+}
+.sheet--tripit .sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+@keyframes sheet-down {
+  from {
+    transform: translateY(-30px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ---------- TripIt import ---------- */
+.tripit-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tripit-actions[hidden] {
+  display: none;
+}
+.tripit-actions .btn {
+  flex: 1 1 auto;
+}
+.tripit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tripit-tabs {
+  display: flex;
+  gap: 6px;
+}
+.tripit-tab {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tripit-tab.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.tripit-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tripit-pager[hidden] {
+  display: none;
+}
+.tripit-pager .icon-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  line-height: 1;
+}
+.tripit-pager .icon-btn[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.tripit-page-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.sheet__status.is-error,
+.tripit-segment__status.is-error {
+  color: var(--danger);
+}
+.tripit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tripit-trip {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.tripit-trip__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+}
+.tripit-trip__title {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tripit-trip__meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.tripit-trip__actions {
+  flex: 0 0 auto;
+}
+.tripit-trip__actions .btn {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.tripit-segment {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+}
+.tripit-segment.is-imported {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.tripit-segment.is-imported .tripit-segment__route {
+  color: var(--text-muted);
+}
+.tripit-segment__main {
+  min-width: 0;
+}
+.tripit-segment__route {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tripit-segment__meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.tripit-segment__status {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.tripit-segment__status.is-ok {
+  color: var(--primary-strong);
+}
+.tripit-segment__action {
+  flex: 0 0 auto;
+}
+.tripit-segment__action .btn {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.tripit-segment__action .btn[disabled] {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* Airport chooser (bottom sheet) */
@@ -1090,6 +1277,12 @@ body.pane-layout #view-flights .flights-toolbar {
 }
 .btn--ghost {
   background: transparent;
+}
+.btn--white {
+  background: var(--surface);
+}
+.btn--white:hover {
+  background: var(--surface-2);
 }
 .btn--danger {
   background: transparent;

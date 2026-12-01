@@ -1,6 +1,8 @@
 ### Tools for users
 
 - [`create.sql`](create.sql) - Create an empty OpenFlights database schema
+- [`upgrade-tripit-imported.sql`](upgrade-tripit-imported.sql) - Add the mobile TripIt import-mapping table to an existing database
+- [`upgrade-tripit-profile.sql`](upgrade-tripit-profile.sql) - Add TripIt profile display-name columns to an existing database
 - [`import-arm.sql`](import-arm.sql) - Import and sync a fresh copy of [`Airline Route Mapper (ARM) data`](http://arm.64hosts.com/AirlineRouteMapper.zip)
 - [`load-data.sql`](load-data.sql) - Import [`airlines.dat`](../data/airlines.dat), [`airports.dat`](../data/airports.dat) and [`routes.dat`](../data/routes.dat) into the OpenFlights database
 - [`load-other-airport-dbs.sql`](load-other-airport-dbs.sql) - Import DAFIF and OurAirports; useful but not needed by site

@@ -5,27 +5,63 @@ require_once "locale.php";
 require_once "db_pdo.php";
 require_once "tripit_common.php";
 
+if (!tripit_is_configured()) {
+    print _("TripIt is not configured on this server.");
+    exit();
+}
+
 $uid = $_SESSION["uid"];
 if (!$uid || empty($uid)) {
     print _("Session expired. Please try re-linking after logging back in.");
     exit();
 }
 
-if (!isset($_SESSION["tripit_rendezvous"])) {
-    print _("Invalid token, giving up.");
+$rendezvous = $_SESSION["tripit_rendezvous"] ?? null;
+$return_path = is_array($rendezvous)
+    ? tripit_safe_return_path($rendezvous["return"] ?? null)
+    : tripit_safe_return_path(null);
+$has_custom_return = is_array($rendezvous)
+    && isset($rendezvous["return"])
+    && $return_path !== "/php/tripit_list_trips.php";
+
+/**
+ * Redirect back to the app with a short, whitelisted reason code, or print the
+ * legacy message when this is the classic desktop rendezvous.
+ */
+function tripit_link_fail($message, $reason, $return_path, $has_custom_return) {
+    unset($_SESSION["tripit_rendezvous"]);
+    if ($has_custom_return) {
+        header("Location: " . tripit_append_query($return_path, array(
+            "tripit" => "error",
+            "reason" => $reason,
+        )));
+        exit();
+    }
+    print $message;
+    exit();
+}
+
+if (!is_array($rendezvous)) {
     error_log("$uid attempted to rendezvous, but no rendezvous token was found in the session.");
-    exit();
+    tripit_link_fail(
+        _("Invalid token, giving up."),
+        "session",
+        $return_path,
+        $has_custom_return
+    );
 }
 
-$rendezvous = $_SESSION["tripit_rendezvous"];
-
-if (!$_GET["oauth_token"] || empty($_GET["oauth_token"]) || $_GET["oauth_token"] !== $rendezvous["token"]) {
-    print _("Invalid token, giving up.");
+if (!isset($_GET["oauth_token"]) || empty($_GET["oauth_token"]) || $_GET["oauth_token"] !== $rendezvous["token"]) {
     error_log("$uid attempted to rendezvous, but no token was passed in.");
-    exit();
+    tripit_link_fail(
+        _("Invalid token, giving up."),
+        "token",
+        $return_path,
+        $has_custom_return
+    );
 }
 
-// We have the token and secret; attempt to get a request token.
+// We have the token and secret; attempt to get an access token.
 $oauth_credential = new OAuthConsumerCredential(
     $tripit_app_id,
     $tripit_app_secret,
@@ -37,13 +73,22 @@ try {
     $access_token = $tripit->get_access_token();
 } catch (Exception $e) {
     error_log("Could not get access token: " . $e);
-    die(_("Could not connect to TripIt. Please try again later."));
+    tripit_link_fail(
+        _("Could not connect to TripIt. Please try again later."),
+        "unavailable",
+        $return_path,
+        $has_custom_return
+    );
 }
 
 if ($access_token == null || !is_array($access_token)) {
-    print _("Invalid token, giving up.");
     error_log("$uid attempted to rendezvous, but TripIt said the token was not authorized: " . $access_token);
-    exit();
+    tripit_link_fail(
+        _("Invalid token, giving up."),
+        "denied",
+        $return_path,
+        $has_custom_return
+    );
 }
 
 // Make sure it's not the same token as what we already have in the db.
@@ -53,10 +98,14 @@ if ($existing_tripit_tokens == null || $existing_tripit_tokens["token"] !== $acc
 
     // Disable any existing TripIt links for this user.
     try {
-        $sth = $dbh->prepare("UPDATE tripit_tokens SET active='N' WHERE uid = ?");
-        $sth->execute([$uid]);
+        tripit_deactivate_tokens($dbh, $uid);
     } catch (PDOException $e) {
-        die(_("Failed to disable old TripIt links."));
+        tripit_link_fail(
+            _("Failed to disable old TripIt links."),
+            "server",
+            $return_path,
+            $has_custom_return
+        );
     }
 
     // Add the new link.
@@ -66,9 +115,20 @@ if ($existing_tripit_tokens == null || $existing_tripit_tokens["token"] !== $acc
         );
         $sth->execute([$uid, $access_token["oauth_token"], $access_token["oauth_token_secret"]]);
     } catch (PDOException $e) {
-        die(_("Failed to link new TripIt account."));
+        tripit_link_fail(
+            _("Failed to link new TripIt account."),
+            "server",
+            $return_path,
+            $has_custom_return
+        );
     }
 }
 
-// All good, redirect back to listing
-header("Location: /php/tripit_list_trips.php");
+unset($_SESSION["tripit_rendezvous"]);
+
+// All good, redirect back to the app (or the legacy listing).
+if ($has_custom_return) {
+    header("Location: " . tripit_append_query($return_path, array("tripit" => "linked")));
+} else {
+    header("Location: /php/tripit_list_trips.php");
+}

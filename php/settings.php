@@ -42,7 +42,17 @@ switch ($type) {
         if ($type == "RESET") {
             $sth = $dbh->prepare("DELETE FROM flights WHERE uid = ?");
             $sth->execute([$uid]);
-            printf("10;" . _("Account reset, %s flights deleted."), $sth->rowCount());
+            $flights_deleted = $sth->rowCount();
+            // Clear TripIt import mappings too: the flights are gone, and a
+            // reset should let the user import them again if they choose.
+            try {
+                $sth = $dbh->prepare("DELETE FROM tripit_imported WHERE uid = ?");
+                $sth->execute([$uid]);
+            } catch (PDOException $e) {
+                // Older installs may not have the table yet.
+                error_log("settings.php RESET: " . $e->getMessage());
+            }
+            printf("10;" . _("Account reset, %s flights deleted."), $flights_deleted);
             exit;
         }
 

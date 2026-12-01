@@ -28,6 +28,9 @@
     LOGOUT: "/php/logout.php",
     AUTOCOMPLETE: "/php/autocomplete.php",
     SUBMIT: "/php/submit.php",
+    TRIPIT_STATUS: "/php/tripit_status.php",
+    TRIPIT_IMPORT: "/php/tripit_import.php",
+    TRIPIT_PROFILE: "/php/tripit_profile.php",
   };
 
   const KM_PER_MILE = 1.609344;
@@ -145,6 +148,25 @@
       flights: [],
       stats: null,
     },
+    tripit: {
+      checked: false,
+      configured: false,
+      linked: false,
+      needsRelink: false,
+      checking: false,
+      lastChecked: 0,
+      past: false,
+      page: 1,
+      maxPage: 1,
+      trips: [],
+      displayName: "",
+      profilePending: false,
+      profileLoading: false,
+      dirty: false,
+      loading: false,
+      loadSeq: 0,
+      busy: false,
+    },
     editor: {
       fid: null,
       srcApid: "",
@@ -235,6 +257,24 @@
     loginPassword: document.getElementById("login-password"),
     logoutBtn: document.getElementById("logout-btn"),
     donateBtn: document.getElementById("donate-btn"),
+    sheetTripit: document.getElementById("sheet-tripit"),
+    tripitCopy: document.getElementById("tripit-copy"),
+    tripitUnlinked: document.getElementById("tripit-unlinked"),
+    tripitLinked: document.getElementById("tripit-linked"),
+    tripitConnect: document.getElementById("tripit-connect"),
+    tripitOpen: document.getElementById("tripit-open"),
+    tripitUnlink: document.getElementById("tripit-unlink"),
+    tripitSheet: document.getElementById("tripit-sheet"),
+    tripitBackdrop: document.getElementById("tripit-backdrop"),
+    tripitClose: document.getElementById("tripit-close"),
+    tripitFuture: document.getElementById("tripit-future"),
+    tripitPast: document.getElementById("tripit-past"),
+    tripitPager: document.getElementById("tripit-pager"),
+    tripitPrev: document.getElementById("tripit-prev"),
+    tripitNext: document.getElementById("tripit-next"),
+    tripitPageLabel: document.getElementById("tripit-page-label"),
+    tripitMessage: document.getElementById("tripit-message"),
+    tripitList: document.getElementById("tripit-list"),
     loadingBar: document.getElementById("loading-bar"),
     toast: document.getElementById("toast"),
     addFlight: document.getElementById("add-flight"),
@@ -480,6 +520,7 @@
         state.modeFilter = "0";
         state.class = "0";
         state.airportFilter = null;
+        resetTripitState();
       }
 
       // Elite level comes from the profile being viewed. For the signed-in
@@ -1558,6 +1599,8 @@
       window.__openflightsDebug = {
         state: state,
         openSheet: openSheet,
+        refreshTripitStatus: refreshTripitStatus,
+        openTripitSheet: openTripitSheet,
         afterLogin: function () {
           if (state.selfElite === "X") openSheet();
         },
@@ -3147,6 +3190,8 @@
     if (actions) actions.hidden = !loggedIn;
     els.donateBtn.hidden = !loggedIn || isEliteLevel(state.selfElite);
     renderSheetElite(loggedIn);
+    renderTripitSection();
+    if (loggedIn) ensureTripitStatus();
   }
 
   // Larger version of the header badge, shown in the account sheet.
@@ -3162,6 +3207,605 @@
     els.sheetEliteIcon.title = meta.title;
     els.sheetEliteName.textContent = meta.label;
     els.sheetEliteNote.textContent = meta.note;
+  }
+
+  // --------------------------------------------------------------------------
+  // TripIt import
+  // --------------------------------------------------------------------------
+  function resetTripitState() {
+    const t = state.tripit;
+    t.checked = false;
+    t.configured = false;
+    t.linked = false;
+    t.needsRelink = false;
+    t.checking = false;
+    t.lastChecked = 0;
+    t.past = false;
+    t.page = 1;
+    t.maxPage = 1;
+    t.trips = [];
+    t.displayName = "";
+    t.profilePending = false;
+    t.profileLoading = false;
+    t.dirty = false;
+    t.loading = false;
+    t.busy = false;
+    closeTripitSheet();
+    renderTripitSection();
+  }
+
+  function tripitTripsLink(text) {
+    return el("a", {
+      href: "https://www.tripit.com/app/trips",
+      target: "_blank",
+      rel: "noopener",
+      text: text,
+    });
+  }
+
+  function renderTripitSection() {
+    if (!els.sheetTripit) return;
+    const t = state.tripit;
+    const show = state.mode === "self" && t.checked && t.configured;
+    els.sheetTripit.hidden = !show;
+    if (!show) return;
+
+    els.tripitLinked.hidden = !t.linked;
+    els.tripitUnlinked.hidden = t.linked;
+    els.tripitCopy.textContent = "";
+    if (t.needsRelink) {
+      els.tripitCopy.textContent =
+        "Your TripIt link expired. Connect again to keep importing.";
+    } else if (t.linked) {
+      if (t.displayName) {
+        els.tripitCopy.appendChild(document.createTextNode("Connected as "));
+        els.tripitCopy.appendChild(tripitTripsLink(t.displayName));
+      } else {
+        els.tripitCopy.appendChild(tripitTripsLink("Connected"));
+      }
+      els.tripitCopy.appendChild(document.createTextNode("."));
+    } else {
+      els.tripitCopy.textContent =
+        "Link your TripIt account to import flights from TripIt.";
+    }
+  }
+
+  function ensureTripitStatus() {
+    if (state.mode !== "self") {
+      renderTripitSection();
+      return;
+    }
+    if (!state.tripit.checked && !state.tripit.checking) {
+      refreshTripitStatus(false);
+    }
+  }
+
+  async function refreshTripitStatus(force) {
+    if (state.mode !== "self") {
+      renderTripitSection();
+      return;
+    }
+    const t = state.tripit;
+    const now = Date.now();
+    if (t.checking) return;
+    if (!force && t.checked) return;
+    if (force && now - t.lastChecked < 4000) return;
+
+    t.checking = true;
+    t.lastChecked = now;
+    try {
+      const res = await fetch(API.TRIPIT_STATUS, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      t.configured = !!data.configured;
+      t.needsRelink = !!data.needs_relink;
+      t.linked = !!data.linked && !t.needsRelink;
+      t.displayName =
+        t.linked && typeof data.display_name === "string"
+          ? data.display_name.trim()
+          : "";
+      t.profilePending = t.linked && !!data.profile_pending && !t.displayName;
+      t.checked = true;
+      if (!t.linked) {
+        t.displayName = "";
+        t.profilePending = false;
+        closeTripitSheet();
+      }
+    } catch (e) {
+      t.checked = false;
+      t.configured = false;
+      t.linked = false;
+      t.needsRelink = false;
+      t.displayName = "";
+      t.profilePending = false;
+    } finally {
+      t.checking = false;
+      renderTripitSection();
+      if (t.linked && !t.displayName && t.profilePending) {
+        loadTripitProfile();
+      }
+    }
+  }
+
+  async function loadTripitProfile() {
+    const t = state.tripit;
+    if (
+      state.mode !== "self" ||
+      !t.linked ||
+      t.displayName ||
+      t.profileLoading ||
+      !t.profilePending
+    ) {
+      return;
+    }
+
+    t.profileLoading = true;
+    try {
+      const res = await fetch(API.TRIPIT_PROFILE, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.needs_relink) {
+        t.linked = false;
+        t.needsRelink = true;
+        t.displayName = "";
+        t.profilePending = false;
+        closeTripitSheet();
+        return;
+      }
+      if (data.configured === false || data.linked === false) {
+        t.linked = false;
+        t.displayName = "";
+        t.profilePending = false;
+        closeTripitSheet();
+        return;
+      }
+      t.displayName =
+        typeof data.display_name === "string" ? data.display_name.trim() : "";
+      t.profilePending = !!data.profile_pending && !t.displayName;
+    } catch (e) {
+      // Keep the generic "Connected" fallback and let the server's attempt
+      // timestamp prevent a retry storm.
+    } finally {
+      t.profileLoading = false;
+      renderTripitSection();
+    }
+  }
+
+  function tripitReturnPath() {
+    return window.location.pathname + window.location.search;
+  }
+
+  function connectTripit() {
+    const url =
+      "/php/tripit_rendezvous_start.php?return=" +
+      encodeURIComponent(tripitReturnPath());
+    const tab = window.open(url, "_blank", "noopener");
+    if (tab) tab.opener = null;
+    toast("Finish connecting TripIt in the new tab.");
+  }
+
+  async function unlinkTripit() {
+    if (state.tripit.busy) return;
+    state.tripit.busy = true;
+    els.tripitUnlink.disabled = true;
+    try {
+      const text = await post(API.TRIPIT_STATUS, { action: "unlink" });
+      const data = JSON.parse(text);
+      if (!data.ok) throw new Error(data.message || "Could not disconnect.");
+      state.tripit.linked = false;
+      state.tripit.needsRelink = false;
+      state.tripit.trips = [];
+      closeTripitSheet();
+      toast("TripIt disconnected.");
+    } catch (e) {
+      toast(stripHtml(e.message || "Could not disconnect TripIt."));
+    } finally {
+      state.tripit.busy = false;
+      els.tripitUnlink.disabled = false;
+      renderTripitSection();
+    }
+  }
+
+  function openTripitSheet() {
+    if (state.mode !== "self" || !state.tripit.linked) return;
+    // The account sheet is only the entry point; the import sheet replaces it.
+    closeSheet();
+    state.tripit.past = false;
+    state.tripit.page = 1;
+    state.tripit.maxPage = 1;
+    state.tripit.trips = [];
+    updateTripitTabs();
+    updateTripitPager();
+    els.tripitSheet.hidden = false;
+    els.tripitBackdrop.hidden = false;
+    loadTripitListing();
+  }
+
+  function closeTripitSheet() {
+    if (!els.tripitSheet) return;
+    const wasOpen = !els.tripitSheet.hidden;
+    els.tripitSheet.hidden = true;
+    els.tripitBackdrop.hidden = true;
+    // Imports update the listing locally. Refresh the map, flight list and
+    // stats once when the import sheet closes, not after every flight.
+    if (wasOpen && state.tripit.dirty) {
+      state.tripit.dirty = false;
+      loadAll();
+    }
+  }
+
+  function updateTripitTabs() {
+    const past = state.tripit.past;
+    els.tripitFuture.classList.toggle("is-active", !past);
+    els.tripitPast.classList.toggle("is-active", past);
+    els.tripitFuture.setAttribute("aria-selected", past ? "false" : "true");
+    els.tripitPast.setAttribute("aria-selected", past ? "true" : "false");
+  }
+
+  function setTripitPeriod(past) {
+    if (state.tripit.past === past) return;
+    state.tripit.past = past;
+    state.tripit.page = 1;
+    // Reset immediately so a slow response from the other tab cannot leave its
+    // page count on screen while this tab loads.
+    state.tripit.maxPage = 1;
+    state.tripit.trips = [];
+    updateTripitTabs();
+    updateTripitPager();
+    loadTripitListing();
+  }
+
+  function setTripitMessage(msg, error) {
+    els.tripitMessage.hidden = !msg;
+    els.tripitMessage.textContent = msg || "";
+    els.tripitMessage.classList.toggle("is-error", !!error);
+  }
+
+  async function loadTripitListing() {
+    const seq = ++state.tripit.loadSeq;
+    state.tripit.loading = true;
+    setTripitMessage("Loading TripIt trips…");
+    els.tripitList.textContent = "";
+    try {
+      const url =
+        API.TRIPIT_IMPORT +
+        "?past=" +
+        (state.tripit.past ? "1" : "0") +
+        "&page=" +
+        state.tripit.page;
+      const res = await fetch(url, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (seq !== state.tripit.loadSeq) return;
+      if (res.status === 401) {
+        closeTripitSheet();
+        toast("Please log in again to import from TripIt.");
+        return;
+      }
+      const data = await res.json();
+      if (seq !== state.tripit.loadSeq) return;
+      if (data.configured === false) {
+        state.tripit.configured = false;
+        state.tripit.checked = true;
+        closeTripitSheet();
+        renderTripitSection();
+        return;
+      }
+      if (data.needs_relink) {
+        state.tripit.linked = false;
+        state.tripit.needsRelink = true;
+        closeTripitSheet();
+        renderTripitSection();
+        toast("Reconnect TripIt to continue importing.");
+        return;
+      }
+      if (data.linked === false) {
+        state.tripit.linked = false;
+        closeTripitSheet();
+        renderTripitSection();
+        return;
+      }
+      if (!data.ok) {
+        setTripitMessage(data.message || "Could not load TripIt trips.", true);
+        return;
+      }
+
+      state.tripit.linked = true;
+      state.tripit.page = data.page || 1;
+      state.tripit.maxPage = data.max_page || 1;
+      state.tripit.trips = Array.isArray(data.trips) ? data.trips : [];
+      setTripitMessage("");
+      renderTripitListings();
+    } catch (e) {
+      if (seq !== state.tripit.loadSeq) return;
+      setTripitMessage("Could not load TripIt trips. Try again.", true);
+    } finally {
+      if (seq === state.tripit.loadSeq) {
+        state.tripit.loading = false;
+      }
+    }
+  }
+
+  function updateTripitPager() {
+    const show = state.tripit.maxPage > 1;
+    els.tripitPager.hidden = !show;
+    if (!show) {
+      els.tripitPageLabel.textContent = "";
+      return;
+    }
+    els.tripitPageLabel.textContent =
+      "Page " + state.tripit.page + " of " + state.tripit.maxPage;
+    els.tripitPrev.disabled = state.tripit.page <= 1;
+    els.tripitNext.disabled = state.tripit.page >= state.tripit.maxPage;
+  }
+
+  function tripitPage(delta) {
+    const next = state.tripit.page + delta;
+    if (next < 1 || next > state.tripit.maxPage) return;
+    state.tripit.page = next;
+    // Update the label and arrow state before the request resolves; the list is
+    // cleared by loadTripitListing() anyway.
+    updateTripitPager();
+    loadTripitListing();
+  }
+
+  function renderTripitListings() {
+    els.tripitList.textContent = "";
+    updateTripitPager();
+    if (!state.tripit.trips.length) {
+      els.tripitList.appendChild(
+        el("p", { class: "empty", text: "No trips on this page." })
+      );
+      return;
+    }
+    state.tripit.trips.forEach(function (trip) {
+      els.tripitList.appendChild(tripitTripCard(trip));
+    });
+  }
+
+  function tripitImportable(segment) {
+    return !!(segment && segment.valid && !segment.duplicate);
+  }
+
+  function tripitTripCard(trip) {
+    const segments = Array.isArray(trip.segments) ? trip.segments : [];
+    const importable = segments.filter(tripitImportable);
+    const card = el("article", { class: "tripit-trip" });
+    const header = el("div", { class: "tripit-trip__header" });
+    const text = el("div", {}, [
+      el("div", {
+        class: "tripit-trip__title",
+        text: trip.name || "Trip",
+      }),
+      el("div", {
+        class: "tripit-trip__meta",
+        text: trip.start_date || "",
+      }),
+    ]);
+    header.appendChild(text);
+
+    if (importable.length) {
+      const actions = el("div", { class: "tripit-trip__actions" });
+      const button = el("button", {
+        class: "btn btn--white",
+        type: "button",
+        text: "Import all",
+      });
+      button.addEventListener("click", function () {
+        importTripitSegments(importable, button);
+      });
+      actions.appendChild(button);
+      header.appendChild(actions);
+    }
+
+    card.appendChild(header);
+    if (!segments.length) {
+      card.appendChild(
+        el("div", { class: "tripit-segment" }, [
+          el("div", {
+            class: "tripit-segment__meta",
+            text: "No flight segments in this trip.",
+          }),
+        ])
+      );
+    }
+    segments.forEach(function (segment) {
+      card.appendChild(tripitSegmentRow(segment));
+    });
+    return card;
+  }
+
+  function tripitSegmentRow(segment) {
+    const imported = !!segment.duplicate && !segment.ambiguous;
+    const row = el("div", {
+      class: "tripit-segment" + (imported ? " is-imported" : ""),
+      "data-segment-id": segment.id || "",
+    });
+    const main = el("div", { class: "tripit-segment__main" });
+    const route = (segment.src_code || "?") + " → " + (segment.dst_code || "?");
+    main.appendChild(
+      el("div", {
+        class: "tripit-segment__route",
+        text: route + (segment.number ? " · " + segment.number : ""),
+      })
+    );
+
+    const meta = [];
+    if (segment.date) {
+      meta.push(segment.date + (segment.time ? " " + segment.time : ""));
+    }
+    if (segment.duration) meta.push(segment.duration);
+    if (segment.airline) meta.push(segment.airline);
+    if (segment.plane) meta.push(segment.plane);
+    if (segment.class) meta.push(CLASS_NAMES[segment.class] || segment.class);
+    if (segment.pax) meta.push(segment.pax);
+    main.appendChild(
+      el("div", { class: "tripit-segment__meta", text: meta.join(" · ") })
+    );
+
+    const status = el("div", { class: "tripit-segment__status" });
+    if (!segment.valid) {
+      status.textContent = "Cannot import: unknown airport or date.";
+    } else if (segment.duplicate && segment.ambiguous) {
+      status.textContent = "Matches more than one logged flight; not imported.";
+    }
+    main.appendChild(status);
+    row.appendChild(main);
+
+    const action = el("div", { class: "tripit-segment__action" });
+    const canImport = tripitImportable(segment);
+    const button = el("button", {
+      class: "btn btn--white",
+      type: "button",
+      text: segment.duplicate ? "Imported" : "Import",
+    });
+    button.disabled = !canImport || state.tripit.busy;
+    if (canImport) {
+      button.addEventListener("click", function () {
+        importTripitSegments([segment], button);
+      });
+    }
+    action.appendChild(button);
+    row.appendChild(action);
+    return row;
+  }
+
+  function tripitSegmentNode(segmentId) {
+    const safe = String(segmentId || "").replace(/[^0-9A-Za-z_-]/g, "");
+    if (!safe) return null;
+    return els.tripitList.querySelector('[data-segment-id="' + safe + '"]');
+  }
+
+  function tripitImportParams(segment) {
+    return {
+      param: "ADD",
+      mode: "F",
+      src_date: segment.date || "",
+      src_time: segment.time || "",
+      duration: segment.duration || "",
+      src_apid: segment.src_apid == null ? "" : String(segment.src_apid),
+      dst_apid: segment.dst_apid == null ? "" : String(segment.dst_apid),
+      number: segment.number || "",
+      alid: segment.alid == null ? "" : String(segment.alid),
+      plane: segment.plane || "",
+      class: segment.class || "Y",
+      reason: "B",
+      tripit_segment_id: segment.id || "",
+      tripit_trip_id: segment.trip_id || "",
+    };
+  }
+
+  async function importTripitSegments(segments, button) {
+    const candidates = segments.filter(tripitImportable);
+    if (state.tripit.busy || !candidates.length) return;
+    state.tripit.busy = true;
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Importing…";
+    }
+
+    let added = 0;
+    const errors = [];
+    for (const segment of candidates) {
+      const row = tripitSegmentNode(segment.id);
+      const status = row ? row.querySelector(".tripit-segment__status") : null;
+      if (status) {
+        status.textContent = "Importing…";
+        status.classList.remove("is-error", "is-ok");
+      }
+
+      try {
+        const text = await post(API.SUBMIT, tripitImportParams(segment));
+        if (/^1;/.test(text)) {
+          added++;
+          segment.duplicate = true;
+          segment.ambiguous = false;
+          if (status) {
+            status.textContent = "Imported.";
+            status.classList.add("is-ok");
+          }
+          const rowButton = row ? row.querySelector("button") : null;
+          if (rowButton) {
+            rowButton.disabled = true;
+            rowButton.textContent = "Imported";
+          }
+        } else {
+          const message = parseError(text) || "Could not import.";
+          errors.push(message);
+          if (status) {
+            status.textContent = message;
+            status.classList.add("is-error");
+          }
+        }
+      } catch (e) {
+        const message = "Could not import. Try again.";
+        errors.push(message);
+        if (status) {
+          status.textContent = message;
+          status.classList.add("is-error");
+        }
+      }
+    }
+
+    state.tripit.busy = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = button.closest(".tripit-trip__actions")
+        ? "Import all"
+        : "Import";
+    }
+    if (added) {
+      state.tripit.dirty = true;
+      toast(
+        added === 1 ? "Imported 1 flight." : "Imported " + added + " flights."
+      );
+      // Re-render from the updated local state: imported rows are disabled and
+      // a trip-level "Import all" disappears when nothing importable remains.
+      renderTripitListings();
+    }
+    if (errors.length) toast(errors[0]);
+  }
+
+  function consumeTripitReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("tripit");
+    if (!status) return;
+    const reason = params.get("reason");
+
+    params.delete("tripit");
+    params.delete("reason");
+    const query = params.toString();
+    const clean =
+      window.location.pathname +
+      (query ? "?" + query : "") +
+      window.location.hash;
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", clean);
+    }
+
+    if (status === "linked") {
+      state.tripit.checked = false;
+      state.tripit.lastChecked = 0;
+      toast("TripIt connected.");
+      refreshTripitStatus(true);
+    } else if (status === "error") {
+      let message = "Could not connect TripIt.";
+      if (reason === "denied") {
+        message = "TripIt access was not granted.";
+      } else if (reason === "session") {
+        message = "The TripIt connection expired. Try again.";
+      } else if (reason === "unavailable") {
+        message = "Could not reach TripIt. Try again later.";
+      }
+      toast(message);
+    }
   }
 
   function toast(msg) {
@@ -3220,6 +3864,7 @@
       els.modeSelect.value = "0";
       els.classSelect.value = "0";
       closeSheet();
+      resetTripitState();
       toast("Logged in as " + state.username + ".");
       await loadAll();
       // Free accounts over the flight limit carry the "X" warning level; point
@@ -3252,8 +3897,9 @@
     state.class = "0";
     state.airportFilter = null;
     els.yearSelect.value = "0";
-    els.carrierSelect.value = "0";
+    els.classSelect.value = "0";
     closeSheet();
+    resetTripitState();
     toast("Logged out.");
     await loadAll();
   }
@@ -3346,6 +3992,39 @@
     els.userChip.addEventListener("click", openSheet);
     els.sheetClose.addEventListener("click", closeSheet);
     els.sheetBackdrop.addEventListener("click", closeSheet);
+
+    els.tripitConnect.addEventListener("click", connectTripit);
+    els.tripitOpen.addEventListener("click", openTripitSheet);
+    els.tripitUnlink.addEventListener("click", unlinkTripit);
+    els.tripitClose.addEventListener("click", closeTripitSheet);
+    els.tripitBackdrop.addEventListener("click", closeTripitSheet);
+    els.tripitFuture.addEventListener("click", function () {
+      setTripitPeriod(false);
+    });
+    els.tripitPast.addEventListener("click", function () {
+      setTripitPeriod(true);
+    });
+    els.tripitPrev.addEventListener("click", function () {
+      tripitPage(-1);
+    });
+    els.tripitNext.addEventListener("click", function () {
+      tripitPage(1);
+    });
+
+    // The OAuth callback finishes in another tab. Re-check when this window
+    // regains focus or becomes visible; refreshTripitStatus() throttles itself.
+    let tripitFocusTimer = null;
+    function scheduleTripitStatusCheck() {
+      if (state.mode !== "self") return;
+      clearTimeout(tripitFocusTimer);
+      tripitFocusTimer = setTimeout(function () {
+        refreshTripitStatus(true);
+      }, 250);
+    }
+    window.addEventListener("focus", scheduleTripitStatusCheck);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) scheduleTripitStatusCheck();
+    });
 
     els.chooserClose.addEventListener("click", function () {
       closeAirportChooser(true);
@@ -3496,6 +4175,7 @@
     // visible, correctly-sized container, then load data (which redraws it).
     showView("map");
     await loadAll();
+    consumeTripitReturn();
   }
 
   if (document.readyState === "loading") {

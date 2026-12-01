@@ -19,6 +19,7 @@ const mapTests = require("./tests/map");
 const layoutTests = require("./tests/layout");
 const adsTests = require("./tests/ads");
 const authTests = require("./tests/auth");
+const tripitTests = require("./tests/tripit");
 
 const APP_URL = (
   process.env.OPENFLIGHTS_URL || "http://localhost:8007/"
@@ -189,7 +190,17 @@ async function main() {
         authTests.forEach((test) =>
           skipTest(test, "login unavailable", summary)
         );
+        tripitTests.forEach((test) =>
+          skipTest(test, "login unavailable", summary)
+        );
       } else {
+        // TripIt tests use request interception, so run them before the
+        // remaining signed-in tests and leave the page in a clean state.
+        console.log("\nTripIt");
+        for (const test of tripitTests) {
+          await runTest(test, ctx, summary);
+        }
+
         // No page reload here: the suite uses a unique marker per run, and the
         // cleanup test resets the disposable account's flights. Reloading the
         // page mid-session can leave Chrome's input dispatch unreliable.

@@ -544,6 +544,24 @@
           </div>
         </div>
 
+        <div id="sheet-tripit" class="sheet__section" hidden>
+          <h3>TripIt</h3>
+          <p id="tripit-copy" class="sheet__status"></p>
+          <div id="tripit-unlinked" class="tripit-actions" hidden>
+            <button id="tripit-connect" class="btn btn--white" type="button">
+              Connect TripIt
+            </button>
+          </div>
+          <div id="tripit-linked" class="tripit-actions" hidden>
+            <button id="tripit-open" class="btn btn--white" type="button">
+              Import flights
+            </button>
+            <button id="tripit-unlink" class="btn btn--danger" type="button">
+              Disconnect
+            </button>
+          </div>
+        </div>
+
         <form id="login-form" class="sheet__section">
           <h3>Log in</h3>
           <label class="field">
@@ -582,6 +600,79 @@
             Log out
           </button>
         </div>
+      </div>
+    </div>
+
+    <div id="tripit-backdrop" class="sheet-backdrop" hidden></div>
+    <div
+      id="tripit-sheet"
+      class="sheet sheet--tripit"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tripit-sheet-title"
+      hidden
+    >
+      <div class="sheet__header">
+        <h2 id="tripit-sheet-title">Import from TripIt</h2>
+        <button
+          id="tripit-close"
+          class="icon-btn"
+          type="button"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="sheet__body">
+        <div class="tripit-toolbar">
+          <div class="tripit-tabs" role="tablist" aria-label="Trip period">
+            <button
+              id="tripit-future"
+              class="tripit-tab is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+            >
+              Upcoming
+            </button>
+            <button
+              id="tripit-past"
+              class="tripit-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+            >
+              Past
+            </button>
+          </div>
+          <div id="tripit-pager" class="tripit-pager" hidden>
+            <button
+              id="tripit-prev"
+              class="icon-btn"
+              type="button"
+              aria-label="Previous page"
+            >
+              ‹
+            </button>
+            <span id="tripit-page-label" class="tripit-page-label"></span>
+            <button
+              id="tripit-next"
+              class="icon-btn"
+              type="button"
+              aria-label="Next page"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+        <p
+          id="tripit-message"
+          class="sheet__status"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></p>
+        <div id="tripit-list" class="tripit-list"></div>
       </div>
     </div>
 

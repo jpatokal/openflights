@@ -16,6 +16,9 @@
             <file>autocomplete.php</file>
             <file>routes.php</file>
             <file>pages.php</file>
+            <file>tripit_profile.php</file>
+            <file>tripit_urls.php</file>
+            <file>tripit.php</file>
             <file>resetpw.php</file>
             <file>cleanup.php</file>
         </testsuite>

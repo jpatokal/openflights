@@ -9,6 +9,18 @@ if (!$uid || empty($uid)) {
 
 include_once 'helper.php';
 include_once 'db_pdo.php';
+include_once 'tripit_segments.php';
+
+$tripit_segment_id = trim((string) ($_POST["tripit_segment_id"] ?? ""));
+$tripit_trip_id = trim((string) ($_POST["tripit_trip_id"] ?? ""));
+// TripIt ids are numeric; ignore anything else rather than writing junk into
+// the import mapping.
+if (!preg_match('/^\d+$/', $tripit_segment_id)) {
+    $tripit_segment_id = "";
+}
+if (!preg_match('/^\d+$/', $tripit_trip_id)) {
+    $tripit_trip_id = "";
+}
 
 $duration = $_POST["duration"] ?? null;
 $distance = $_POST["distance"] ?? null;
@@ -139,6 +151,15 @@ SQL;
                 die('0;Database error when executing query.');
             }
             $num_added++;
+
+            // Remember which TripIt segment produced this flight. Only for a
+            // single-row add; multi-add has no per-row TripIt ids.
+            if ($multi < 1 && $tripit_segment_id !== "") {
+                $new_fid = (int) $dbh->lastInsertId();
+                if ($new_fid > 0) {
+                    tripit_record_import($dbh, $uid, $tripit_segment_id, $tripit_trip_id, $new_fid, "import");
+                }
+            }
         }
 
         $code = 1;
@@ -197,6 +218,10 @@ SQL;
             error_log("Could not insert flight for user $uid.");
             die('0;Database error when executing query.');
         }
+
+        // If this flight came from TripIt, remember that the user deleted it so
+        // a future sync does not re-add it.
+        tripit_mark_import_deleted($dbh, $uid, $fid);
 
         $code = 100;
         $msg = MODES[$mode] . _(" deleted.");

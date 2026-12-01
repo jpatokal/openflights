@@ -213,7 +213,26 @@ CREATE TABLE `tripit_tokens` (
   `auth_token` char(40) NOT NULL,
   `auth_token_secret` char(40) NOT NULL,
   `active` enum('N','Y') NOT NULL DEFAULT 'Y',
+  `display_name` varchar(255) DEFAULT NULL,
+  `screen_name` varchar(255) DEFAULT NULL,
+  `profile_fetched_at` datetime DEFAULT NULL,
+  `profile_attempted_at` datetime DEFAULT NULL,
   KEY `uid_idx` (`uid`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8;
+
+DROP TABLE IF EXISTS `tripit_imported`;
+CREATE TABLE `tripit_imported` (
+  `uid` int(11) NOT NULL,
+  `tripit_segment_id` varchar(64) NOT NULL,
+  `tripit_trip_id` varchar(64) DEFAULT NULL,
+  `fid` int(11) DEFAULT NULL,
+  `status` enum('active','deleted','missing') NOT NULL DEFAULT 'active',
+  `source` enum('import','backfill') NOT NULL DEFAULT 'import',
+  `imported_at` datetime DEFAULT NULL,
+  `last_seen_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`uid`, `tripit_segment_id`),
+  KEY `fid` (`fid`),
+  KEY `status` (`status`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
 
 \! echo Done, next run sql/load-data.sql

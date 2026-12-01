@@ -17,6 +17,7 @@ delete from trips where uid=@uid;
 select row_count();
 
 \! echo User
+delete from tripit_imported where uid=@uid;
 delete from tripit_tokens where uid=@uid;
 delete from users where uid=@uid;
 select row_count();
