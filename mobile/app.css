@@ -604,8 +604,9 @@ body.pane-layout #view-flights .flights-toolbar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  align-self: flex-start;
-  margin: 0 0 10px;
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0;
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--primary);
   border-radius: 999px;
@@ -953,7 +954,12 @@ body.pane-layout #view-flights .flights-toolbar {
   filter: drop-shadow(0 2px 3px rgba(16, 24, 40, 0.22));
 }
 .sheet-elite__text {
+  flex: 1 1 auto;
   min-width: 0;
+}
+.sheet-elite__action {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .sheet-elite__name {
   font-size: 15px;
@@ -1507,9 +1513,15 @@ body.pane-layout #view-flights .flights-toolbar {
     padding: 20px 20px calc(var(--tabbar-h) + var(--safe-bottom) + 24px);
   }
 
-  /* Four filters fit on a single row once the shell is wide enough. */
+  /* Four filters plus the inline Clear button fit on a single row once the
+     shell is wide enough. */
   .app-header__filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  }
+  .clear-filters {
+    grid-column: auto;
+    align-self: center;
+    white-space: nowrap;
   }
 
   /* Overview: use the width for a two-column card grid, with the summary
@@ -1537,6 +1549,36 @@ body.pane-layout #view-flights .flights-toolbar {
     transform: translateX(-50%);
     border-radius: 20px;
     bottom: 40px;
+  }
+  /* The flight editor has many fields; use a wider dialog and tighter row
+     spacing so it fits on one screen without vertical scrolling. */
+  #flight-editor {
+    max-width: 780px;
+    right: auto;
+    width: calc(100% - 32px);
+    bottom: 16px;
+    max-height: calc(100vh - 32px);
+  }
+  #flight-editor .sheet__section {
+    gap: 6px;
+    padding: 8px 0;
+  }
+  #flight-editor .editor-grid {
+    gap: 10px;
+  }
+  #flight-editor .field {
+    gap: 4px;
+  }
+  #flight-editor .input,
+  #flight-editor .select {
+    padding: 7px 12px;
+  }
+  #flight-editor .editor-route {
+    margin: 0 0 2px;
+    min-height: 20px;
+  }
+  #flight-editor .editor-note {
+    min-height: 36px;
   }
   @keyframes sheet-up {
     from {

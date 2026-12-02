@@ -246,6 +246,7 @@
     sheetEliteNote: document.getElementById("sheet-elite-note"),
     sheetTitle: document.getElementById("user-sheet-title"),
     sheetClose: document.getElementById("sheet-close"),
+    sheetDone: document.getElementById("sheet-done"),
     chooser: document.getElementById("airport-chooser"),
     chooserBackdrop: document.getElementById("chooser-backdrop"),
     chooserClose: document.getElementById("chooser-close"),
@@ -3194,19 +3195,29 @@
     if (loggedIn) ensureTripitStatus();
   }
 
-  // Larger version of the header badge, shown in the account sheet.
+  // Larger version of the header badge, shown in the account sheet. The bar
+  // also hosts the Donate call to action, so free accounts (which have no
+  // elite badge) still see it with a simple "Free account" label.
   function renderSheetElite(loggedIn) {
-    const meta = ELITE_META[state.selfElite];
-    if (!loggedIn || !meta) {
+    if (!loggedIn) {
       els.sheetElite.hidden = true;
       return;
     }
-    els.sheetElite.hidden = false;
-    els.sheetEliteIcon.src = meta.src;
-    els.sheetEliteIcon.alt = meta.alt;
-    els.sheetEliteIcon.title = meta.title;
-    els.sheetEliteName.textContent = meta.label;
-    els.sheetEliteNote.textContent = meta.note;
+    const meta = ELITE_META[state.selfElite];
+    const showDonate = !isEliteLevel(state.selfElite);
+    els.sheetElite.hidden = !meta && !showDonate;
+    els.sheetEliteIcon.hidden = !meta;
+    els.sheetEliteName.textContent = meta ? meta.label : "Free account";
+    els.sheetEliteNote.textContent = meta ? meta.note : "";
+    if (meta) {
+      els.sheetEliteIcon.src = meta.src;
+      els.sheetEliteIcon.alt = meta.alt;
+      els.sheetEliteIcon.title = meta.title;
+    } else {
+      els.sheetEliteIcon.removeAttribute("src");
+      els.sheetEliteIcon.alt = "";
+      els.sheetEliteIcon.title = "";
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -3991,6 +4002,7 @@
 
     els.userChip.addEventListener("click", openSheet);
     els.sheetClose.addEventListener("click", closeSheet);
+    els.sheetDone.addEventListener("click", closeSheet);
     els.sheetBackdrop.addEventListener("click", closeSheet);
 
     els.tripitConnect.addEventListener("click", connectTripit);

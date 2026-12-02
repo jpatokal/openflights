@@ -524,7 +524,11 @@ module.exports = [
       }));
       h.assert(chipState.self, "signed-in chip is marked as self");
       h.assert(!chipState.login, "signed-in chip drops the login styling");
-      await h.click(page, "#sheet-close");
+      await h.click(page, "#sheet-done");
+      await page.waitForFunction(
+        () => document.getElementById("user-sheet").hidden,
+        { timeout: 10000 }
+      );
     },
   },
   {

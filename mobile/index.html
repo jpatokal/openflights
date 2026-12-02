@@ -84,8 +84,9 @@
           id="clear-filters"
           class="btn btn--ghost clear-filters"
           type="button"
+          aria-label="Clear filters"
         >
-          Clear filters
+          Clear
         </button>
       </div>
     </header>
@@ -300,6 +301,17 @@
         </div>
         <div id="flights-body" class="view__scroll-body">
           <div class="flights-toolbar">
+            <div id="airport-filter" class="airport-filter" hidden>
+              <span id="airport-filter-text" class="airport-filter__text"></span>
+              <button
+                id="airport-filter-clear"
+                class="airport-filter__clear"
+                type="button"
+                aria-label="Clear airport filter"
+              >
+                ✕
+              </button>
+            </div>
             <input
               id="flight-search"
               class="search"
@@ -336,17 +348,6 @@
                 ↓
               </button>
             </div>
-          </div>
-          <div id="airport-filter" class="airport-filter" hidden>
-            <span id="airport-filter-text" class="airport-filter__text"></span>
-            <button
-              id="airport-filter-clear"
-              class="airport-filter__clear"
-              type="button"
-              aria-label="Clear airport filter"
-            >
-              ✕
-            </button>
           </div>
           <p id="flight-count" class="flight-count" aria-live="polite"></p>
           <div id="flight-list" class="flight-list"></div>
@@ -542,6 +543,14 @@
             <div id="sheet-elite-name" class="sheet-elite__name"></div>
             <div id="sheet-elite-note" class="sheet-elite__note"></div>
           </div>
+          <a
+            id="donate-btn"
+            class="btn btn--primary sheet-elite__action"
+            href="/donate"
+            target="_blank"
+            rel="noopener"
+            hidden
+          >Donate</a>
         </div>
 
         <div id="sheet-tripit" class="sheet__section" hidden>
@@ -588,14 +597,9 @@
         </form>
 
         <div class="sheet__section sheet__section--actions">
-          <a
-            id="donate-btn"
-            class="btn btn--primary"
-            href="/donate"
-            target="_blank"
-            rel="noopener"
-            hidden
-          >Donate</a>
+          <button id="sheet-done" class="btn btn--ghost" type="button">
+            Close
+          </button>
           <button id="logout-btn" class="btn btn--ghost" type="button">
             Log out
           </button>
@@ -877,14 +881,16 @@
             </label>
           </div>
 
-          <label class="field">
-            <span class="field__label">Registration</span>
-            <input id="editor-registration" class="input" type="text" />
-          </label>
-          <label class="field">
-            <span class="field__label">Note</span>
-            <textarea id="editor-note" class="input editor-note" rows="2"></textarea>
-          </label>
+          <div class="editor-grid">
+            <label class="field">
+              <span class="field__label">Registration</span>
+              <input id="editor-registration" class="input" type="text" />
+            </label>
+            <label class="field">
+              <span class="field__label">Note</span>
+              <textarea id="editor-note" class="input editor-note" rows="2"></textarea>
+            </label>
+          </div>
 
           <div class="editor-actions">
             <button
