@@ -29,11 +29,29 @@ function site_partial(string $path, ?string $fallback = null): void {
 }
 
 /**
+ * Whether the signed-in user's elite level removes ads (Gold or Platinum).
+ *
+ * Matches the client-side rule in login() in openflights.js, which hides the
+ * #ad pane for the same levels.
+ *
+ * @return bool
+ */
+function site_is_ad_free(): bool {
+    $elite = $_SESSION["elite"] ?? "";
+    return in_array($elite, ["G", "P"], true);
+}
+
+/**
  * Render the sidebar: shared navigation plus the deployer's ad slot.
+ *
+ * The ad slot is left out for Gold and Platinum members, who are promised an
+ * ad-free site.
  *
  * @param string $root Absolute path to the OpenFlights root directory.
  */
 function site_sidebar(string $root): void {
     include_once $root . "/sidebar.php";
-    site_partial($root . "/html/ad-sidebar.html");
+    if (!site_is_ad_free()) {
+        site_partial($root . "/html/ad-sidebar.html");
+    }
 }
