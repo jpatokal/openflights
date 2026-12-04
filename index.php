@@ -78,7 +78,7 @@ require_once "./php/site.php";
     </div>
 
   <div id="sideBar">
-    <?php site_sidebar(__DIR__); ?>
+    <?php site_sidebar(__DIR__, false); ?>
     <div id="login">
       <div id="langselect" style="display: block; text-align: right; margin-bottom: 10px">
         <?php locale_pulldown($dbh, $locale); ?>

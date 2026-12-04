@@ -44,14 +44,17 @@ function site_is_ad_free(): bool {
 /**
  * Render the sidebar: shared navigation plus the deployer's ad slot.
  *
- * The ad slot is left out for Gold and Platinum members, who are promised an
- * ad-free site.
+ * The classic map page opts out of the sidebar ad: its old float-based layout
+ * cannot accommodate a tall unit inside #sideBar without pushing #resultbox
+ * down. Public content pages keep the ad, except for Gold and Platinum
+ * members, who are promised an ad-free site.
  *
  * @param string $root Absolute path to the OpenFlights root directory.
+ * @param bool $withAd Whether to append the deployer's sidebar ad slot.
  */
-function site_sidebar(string $root): void {
+function site_sidebar(string $root, bool $withAd = true): void {
     include_once $root . "/sidebar.php";
-    if (!site_is_ad_free()) {
+    if ($withAd && !site_is_ad_free()) {
         site_partial($root . "/html/ad-sidebar.html");
     }
 }
