@@ -99,7 +99,7 @@ SELECT LPAD(t.dist_week, 8, ' ') AS '</pre></td><td style="vertical-align: top;"
     ORDER BY t.dist_week DESC
     LIMIT 10;
 
-SELECT LPAD(t.dist_day, 8, ' ') AS '</pre></td><td style="vertical-align: top;"><pre><b><br>YesterDAY</b>', IF(u.public = 'N', u.name, CONCAT('<a href="https://openflights.org/user/', u.name, '">', u.name, '</a>')) AS ''
+SELECT LPAD(t.dist_day, 8, ' ') AS '</pre></td><td style="vertical-align: top;"><pre><b><br>Yesterday</b>', IF(u.public = 'N', u.name, CONCAT('<a href="https://openflights.org/user/', u.name, '">', u.name, '</a>')) AS ''
     FROM user_totals AS t
     JOIN users AS u ON u.uid = t.uid
     WHERE t.cnt_day > 0
