@@ -57,9 +57,7 @@ require_once "./php/site.php";
         ?></p>
 
         <h2><?php echo _('Site statistics'); ?></h2>
-        <pre><small>
-            <?php site_partial(__DIR__ . "/data/top10.dat", __DIR__ . "/data/top10.dat.example"); ?>
-        </small></pre>
+        <pre><small><?php site_partial(__DIR__ . "/data/top10.dat", __DIR__ . "/data/top10.dat.example"); ?></small></pre>
 
         <h2><?php echo _('Recent changes'); ?></h2>
 
