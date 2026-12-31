@@ -534,6 +534,23 @@ body.pane-layout #view-flights .flights-toolbar {
   font: inherit;
   color: var(--text);
 }
+.search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.search-field__icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.search-field .search {
+  width: 100%;
+  padding-left: 36px;
+}
 .search:focus,
 .input:focus,
 .select:focus {
@@ -661,6 +678,13 @@ body.pane-layout #view-flights .flights-toolbar {
 .flight-row.is-editable:hover {
   background: var(--surface-2);
 }
+.flight-row.is-future {
+  background: rgba(232, 137, 12, 0.08);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.flight-row.is-future.is-editable:hover {
+  background: rgba(232, 137, 12, 0.14);
+}
 .flight-row--head {
   display: none;
 }
@@ -746,6 +770,7 @@ body.pane-layout #view-flights .flights-toolbar {
 }
 .flight-card__date.is-future {
   font-style: italic;
+  font-weight: 700;
 }
 .flight-card__dep {
   color: var(--text-muted);
@@ -885,6 +910,7 @@ body.pane-layout #view-flights .flights-toolbar {
   border-radius: 20px 20px 0 0;
   box-shadow: var(--shadow-md);
   max-height: 85vh;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-bottom: calc(20px + var(--safe-bottom));
   animation: sheet-up 0.22s ease;
@@ -1231,6 +1257,7 @@ body.pane-layout #view-flights .flights-toolbar {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 .field__label {
   font-size: 13px;
@@ -1348,8 +1375,21 @@ body.pane-layout #view-flights .flights-toolbar {
 }
 .editor-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+.editor-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.editor-grid .input,
+.editor-grid .select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.editor-grid__span {
+  grid-column: 1 / -1;
 }
 .editor-actions {
   display: flex;
@@ -1469,11 +1509,11 @@ body.pane-layout #view-flights .flights-toolbar {
 
 /* ---------- Responsive ---------- */
 @media (min-width: 480px) {
-  .editor-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .editor-grid--3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .editor-grid__span {
+    grid-column: auto;
   }
 }
 
@@ -1908,6 +1948,11 @@ body.pane-layout #view-flights .flights-toolbar {
   margin-bottom: calc(var(--tabbar-h) + var(--safe-bottom));
   background: var(--surface-2);
   border-top: 1px solid var(--border);
+  /* AdSense can inject a fixed-width iframe wider than the viewport (for
+     example a 1200px creative after the window is narrowed). Clip it here so
+     it cannot create a horizontal scrollbar for the whole page. */
+  max-width: 100%;
+  overflow: hidden;
 }
 .ad-banner__label {
   font-size: 9px;
@@ -1919,6 +1964,7 @@ body.pane-layout #view-flights .flights-toolbar {
 }
 .ad-banner .adsbygoogle {
   max-width: 100%;
+  overflow: hidden;
 }
 body.pane-layout .ad-banner .adsbygoogle {
   display: block;

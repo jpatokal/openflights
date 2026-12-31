@@ -12,6 +12,13 @@ class SuccessfulLoginTest extends WebTestCase {
         $result = login($this);
         $this->assertEqual($result->status, "1");
         $this->assertEqual($result->name, $settings['name']);
+
+        // The login cookie is persistent and hardened per current practice.
+        $cookie = $this->lastHeader("Set-Cookie");
+        $this->assertNotNull($cookie, "login sends a session cookie");
+        $this->assertStringContainsString("HttpOnly", $cookie);
+        $this->assertStringContainsString("SameSite=Strict", $cookie);
+        $this->assertMatchesRegularExpression("/expires=/i", $cookie);
     }
 }
 

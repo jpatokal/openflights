@@ -1,6 +1,5 @@
 <?php
 
-session_set_cookie_params(['samesite' => 'Strict']);
-session_start();
-
-$_SESSION = [];
+require_once __DIR__ . "/session.php";
+of_session_start("Strict");
+of_session_destroy();

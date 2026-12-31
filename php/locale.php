@@ -4,8 +4,8 @@ if (!empty($OF_SAMESITE_LAX)) {
 } else {
     $samesite_policy = 'Strict';
 }
-session_set_cookie_params(['samesite' => $samesite_policy]);
-session_start();
+require_once __DIR__ . "/session.php";
+of_session_start($samesite_policy);
 
 include_once 'config.php';
 include_once 'db_pdo.php';

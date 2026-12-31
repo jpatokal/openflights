@@ -843,7 +843,7 @@
     view.appendChild(
       el("section", { class: "card" }, [
         el("div", { class: "hero" }, [
-          heroItem(String(segments), "Flights"),
+          heroItem(String(segments), "Segments"),
           heroItem(distanceValue, distanceLabel),
           heroItem(formatDurationMin(durationMin), "Time"),
         ]),
@@ -905,7 +905,7 @@
       if (ls.shortest) rows.push(recordRow("Shortest", ls.shortest, unit));
       if (rows.length) {
         view.appendChild(
-          card("Record flights", el("div", { class: "stat-list" }, rows))
+          card("Record segments", el("div", { class: "stat-list" }, rows))
         );
       }
     }
@@ -3135,6 +3135,7 @@
   function setFilterPanelOpen(open) {
     els.filterPanel.hidden = !open;
     els.filterPanel.style.display = open ? "grid" : "none";
+    els.filterToggle.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function updateFilterToggle() {
@@ -4081,21 +4082,25 @@
 
     els.yearSelect.addEventListener("change", function () {
       state.year = els.yearSelect.value;
+      setFilterPanelOpen(false);
       loadAll();
     });
 
     els.carrierSelect.addEventListener("change", function () {
       state.carrier = els.carrierSelect.value;
+      setFilterPanelOpen(false);
       loadAll();
     });
 
     els.modeSelect.addEventListener("change", function () {
       state.modeFilter = els.modeSelect.value;
+      setFilterPanelOpen(false);
       loadAll();
     });
 
     els.classSelect.addEventListener("change", function () {
       state.class = els.classSelect.value;
+      setFilterPanelOpen(false);
       loadAll();
     });
 

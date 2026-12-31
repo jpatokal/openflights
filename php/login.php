@@ -45,6 +45,8 @@ if ($name) {
             $row['status'] = 1;
         }
         $_SESSION['locale'] = $row["locale"];
+        // Rotate the session ID after authentication to prevent fixation.
+        session_regenerate_id(true);
     } else {
         $message = sprintf(
             _("Login failed. <%s>Create account</a> or <%s>reset password</a>?"),

@@ -18,6 +18,7 @@ test/mobile/node_modules/
 vendor/*
 *.pyc
 .idea
+.phpactor.json
 .DS_Store
 locale/messages.po
 mobile/ROADMAP.md

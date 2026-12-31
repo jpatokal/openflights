@@ -312,13 +312,37 @@
                 ✕
               </button>
             </div>
-            <input
-              id="flight-search"
-              class="search"
-              type="search"
-              placeholder="Search flights…"
-              aria-label="Search flights"
-            />
+            <div class="search-field">
+              <svg
+                class="search-field__icon"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M20 20l-3.5-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <input
+                id="flight-search"
+                class="search"
+                type="search"
+                aria-label="Search flights"
+              />
+            </div>
             <div class="sort-control">
               <select
                 id="flight-sort"
@@ -808,7 +832,7 @@
             </div>
           </div>
 
-          <div class="editor-grid">
+          <div class="editor-grid editor-grid--3">
             <div class="autocomplete">
               <label class="field__label" for="editor-plane">Plane</label>
               <input
@@ -821,22 +845,6 @@
               <div id="plane-suggestions" class="autocomplete__list" hidden></div>
             </div>
             <label class="field">
-              <span class="field__label">Seat</span>
-              <input id="editor-seat" class="input" type="text" />
-            </label>
-          </div>
-
-          <div class="editor-grid editor-grid--3">
-            <label class="field">
-              <span class="field__label">Seat type</span>
-              <select id="editor-seat-type" class="select">
-                <option value="">—</option>
-                <option value="W">Window</option>
-                <option value="A">Aisle</option>
-                <option value="M">Middle</option>
-              </select>
-            </label>
-            <label class="field">
               <span class="field__label">Class</span>
               <select id="editor-class" class="select">
                 <option value="">—</option>
@@ -846,7 +854,7 @@
                 <option value="F">First</option>
               </select>
             </label>
-            <label class="field">
+            <label class="field editor-grid__span">
               <span class="field__label">Reason</span>
               <select id="editor-reason" class="select">
                 <option value="">—</option>
@@ -854,6 +862,22 @@
                 <option value="L">Leisure</option>
                 <option value="C">Crew</option>
                 <option value="O">Other</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="editor-grid">
+            <label class="field">
+              <span class="field__label">Seat</span>
+              <input id="editor-seat" class="input" type="text" />
+            </label>
+            <label class="field">
+              <span class="field__label">Seat type</span>
+              <select id="editor-seat-type" class="select">
+                <option value="">—</option>
+                <option value="W">Window</option>
+                <option value="A">Aisle</option>
+                <option value="M">Middle</option>
               </select>
             </label>
           </div>

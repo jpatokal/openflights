@@ -285,6 +285,50 @@ module.exports = [
     },
   },
   {
+    name: "ads: an oversized creative cannot widen the page",
+    async run({ browser, mobileUrl }) {
+      const { page } = await openPage(
+        browser,
+        withQuery(mobileUrl, "mapdebug=1&ads=1"),
+        WIDE,
+        TEST_AD_CONFIG
+      );
+      try {
+        await page.waitForSelector(".ad-banner ins.adsbygoogle", {
+          timeout: 10000,
+        });
+        // Reproduce AdSense keeping a fixed 1200px creative after the window
+        // is narrowed: inject a wider iframe and check it cannot scroll the
+        // document horizontally.
+        await page.setViewport({ width: 1100, height: 900 });
+        await h.sleep(200);
+        const result = await page.evaluate(() => {
+          const banner = document.querySelector(".ad-banner");
+          const ins = banner.querySelector("ins.adsbygoogle");
+          const frame = document.createElement("iframe");
+          frame.style.cssText =
+            "width:2400px;height:90px;border:0;display:block;flex:0 0 auto;";
+          ins.appendChild(frame);
+          return {
+            htmlClient: document.documentElement.clientWidth,
+            htmlScroll: document.documentElement.scrollWidth,
+            overflowX: getComputedStyle(banner).overflowX,
+          };
+        });
+        h.assert(
+          result.htmlScroll <= result.htmlClient + 1,
+          "an oversized ad iframe must not create a page scrollbar"
+        );
+        h.assert(
+          result.overflowX === "hidden" || result.overflowX === "clip",
+          "the banner clips oversized ad content"
+        );
+      } finally {
+        await page.close();
+      }
+    },
+  },
+  {
     name: "ads: a signed-out phone gets a minimal banner above the tab bar",
     async run({ browser, mobileUrl }) {
       const { page, errors } = await openPage(

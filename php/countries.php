@@ -1,7 +1,7 @@
 <?php
 
-session_set_cookie_params(['samesite' => 'Strict']);
-session_start();
+require_once __DIR__ . "/session.php";
+of_session_start("Strict");
 
 include_once 'db_pdo.php';
 

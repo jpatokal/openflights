@@ -183,7 +183,7 @@ module.exports = [
       [
         "Distance in perspective",
         "Places",
-        "Record flights",
+        "Record segments",
         "Extremes",
         "By mode",
         "By class",
@@ -210,6 +210,10 @@ module.exports = [
       h.assert(
         heroLayout.items.every((item) => item.label && item.value),
         "hero rows have a label and value"
+      );
+      h.assert(
+        heroLayout.items.some((item) => item.label === "Segments"),
+        "hero counts segments, not flights"
       );
 
       const perspective = await page.evaluate(() => {
@@ -330,6 +334,27 @@ module.exports = [
     async run({ page }) {
       await h.click(page, '.tabbar__tab[data-view="flights"]');
       await page.waitForSelector("#view-flights.is-active");
+
+      const searchUi = await page.evaluate(() => {
+        const input = document.getElementById("flight-search");
+        const icon = document.querySelector(".search-field__icon");
+        const rect = icon ? icon.getBoundingClientRect() : null;
+        return {
+          placeholder: input.getAttribute("placeholder"),
+          ariaLabel: input.getAttribute("aria-label"),
+          hasIcon: Boolean(icon) && rect.width > 0 && rect.height > 0,
+        };
+      });
+      h.assert(
+        !searchUi.placeholder,
+        "search field uses an icon instead of a text placeholder"
+      );
+      h.assertEqual(
+        searchUi.ariaLabel,
+        "Search flights",
+        "search field keeps its accessible label"
+      );
+      h.assert(searchUi.hasIcon, "magnifying glass search icon is visible");
 
       const before = await page.$$eval(
         "#flight-list .flight-card",
@@ -621,6 +646,13 @@ module.exports = [
         "Filter (1)",
         "one filter active"
       );
+      await page.waitForFunction(
+        () => document.getElementById("filter-panel").hidden
+      );
+      h.assert(
+        await page.$eval("#filter-panel", (el) => el.hidden),
+        "filter panel closes after a change"
+      );
 
       // The carrier list is reloaded for the chosen year; pick one of its
       // remaining options and confirm it counts as a second filter.
@@ -640,6 +672,9 @@ module.exports = [
         () =>
           document.getElementById("filter-toggle").textContent.trim() ===
           "Filter (2)"
+      );
+      await page.waitForFunction(
+        () => document.getElementById("filter-panel").hidden
       );
 
       await h.click(page, "#clear-filters");
@@ -687,6 +722,9 @@ module.exports = [
           document.getElementById("filter-toggle").textContent.trim() ===
           "Filter (1)"
       );
+      await page.waitForFunction(
+        () => document.getElementById("filter-panel").hidden
+      );
       await h.click(page, "#clear-filters");
       await page.waitForFunction(
         () => document.getElementById("filter-panel").hidden
@@ -710,6 +748,9 @@ module.exports = [
         () =>
           document.getElementById("filter-toggle").textContent.trim() ===
           "Filter (1)"
+      );
+      await page.waitForFunction(
+        () => document.getElementById("filter-panel").hidden
       );
       await h.click(page, "#clear-filters");
       await page.waitForFunction(

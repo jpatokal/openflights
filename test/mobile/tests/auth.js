@@ -90,6 +90,20 @@ module.exports = [
         await page.$eval("#editor-delete", (el) => el.hidden),
         "delete is hidden when adding"
       );
+      const editorOverflow = await page.$eval("#flight-editor", (el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: getComputedStyle(el).overflowX,
+      }));
+      h.assert(
+        editorOverflow.scrollWidth <= editorOverflow.clientWidth + 1,
+        "add-flight dialog has no horizontal scroll"
+      );
+      h.assertEqual(
+        editorOverflow.overflowX,
+        "hidden",
+        "add-flight dialog clips horizontal overflow"
+      );
       await h.click(page, "#flight-editor-form button[type=submit]");
       await page.waitForFunction(
         () => {
@@ -264,6 +278,7 @@ module.exports = [
 
       await page.$eval("#editor-seat", (el) => (el.value = ""));
       await h.typeInto(page, "#editor-seat", "1A");
+      await h.setInputValue(page, "#editor-date", "2099-01-01");
       await h.click(page, "#flight-editor-form button[type=submit]");
 
       await page.waitForFunction(
@@ -278,6 +293,34 @@ module.exports = [
         { timeout: 20000 },
         state.marker
       );
+
+      const future = await page.evaluate((marker) => {
+        const card = Array.from(
+          document.querySelectorAll("#flight-list .flight-card")
+        ).find((candidate) => candidate.textContent.includes(marker));
+        if (!card) return null;
+        const date = card.querySelector(".flight-card__date");
+        const rowStyle = getComputedStyle(card);
+        const dateStyle = date ? getComputedStyle(date) : null;
+        return {
+          marked: card.classList.contains("is-future"),
+          background: rowStyle.backgroundColor,
+          shadow: rowStyle.boxShadow,
+          dateItalic: dateStyle ? dateStyle.fontStyle : "",
+          dateWeight: dateStyle ? dateStyle.fontWeight : "",
+        };
+      }, state.marker);
+      h.assert(future && future.marked, "future flight row is marked");
+      h.assert(
+        future && future.background !== "rgb(255, 255, 255)",
+        "future flight row has a tinted background"
+      );
+      h.assert(
+        future && future.shadow !== "none",
+        "future flight row has an accent bar"
+      );
+      h.assertEqual(future.dateItalic, "italic", "future date is italic");
+      h.assertEqual(future.dateWeight, "700", "future date is bold");
     },
   },
   {
