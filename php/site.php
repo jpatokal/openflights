@@ -29,18 +29,32 @@ function site_partial(string $path, ?string $fallback = null): void {
 }
 
 /**
+ * Whether the signed-in user's elite level removes ads (Gold or Platinum).
+ *
+ * Matches the client-side rule in login() in openflights.js, which hides the
+ * #ad pane for the same levels.
+ *
+ * @return bool
+ */
+function site_is_ad_free(): bool {
+    $elite = $_SESSION["elite"] ?? "";
+    return in_array($elite, ["G", "P"], true);
+}
+
+/**
  * Render the sidebar: shared navigation plus the deployer's ad slot.
  *
  * The classic map page opts out of the sidebar ad: its old float-based layout
  * cannot accommodate a tall unit inside #sideBar without pushing #resultbox
- * down. Public content pages keep the ad.
+ * down. Public content pages keep the ad, except for Gold and Platinum
+ * members, who are promised an ad-free site.
  *
  * @param string $root Absolute path to the OpenFlights root directory.
  * @param bool $withAd Whether to append the deployer's sidebar ad slot.
  */
 function site_sidebar(string $root, bool $withAd = true): void {
     include_once $root . "/sidebar.php";
-    if ($withAd) {
+    if ($withAd && !site_is_ad_free()) {
         site_partial($root . "/html/ad-sidebar.html");
     }
 }

@@ -54,4 +54,32 @@ class SiteSidebarAdTest extends UnitTestCase {
         $this->assertStringContainsString('SIDEBAR_NAV', $html);
         $this->assertStringNotContainsString('SIDEBAR_AD', $html);
     }
+
+    /**
+     * Gold and Platinum members are promised an ad-free site, so the ad slot
+     * is skipped for them even on pages that keep it for everyone else.
+     */
+    public function testEliteLevels() {
+        $saved = $_SESSION ?? null;
+        $expected = ['' => true, 'X' => true, 'S' => true, 'G' => false, 'P' => false];
+        try {
+            foreach ($expected as $elite => $showsAd) {
+                $_SESSION = ['elite' => $elite];
+                $root = $this->makeRoot('SIDEBAR_NAV', 'SIDEBAR_AD');
+                try {
+                    $html = $this->render($root, true);
+                } finally {
+                    $this->removeRoot($root);
+                }
+                $this->assertStringContainsString('SIDEBAR_NAV', $html);
+                if ($showsAd) {
+                    $this->assertStringContainsString('SIDEBAR_AD', $html, "elite '$elite'");
+                } else {
+                    $this->assertStringNotContainsString('SIDEBAR_AD', $html, "elite '$elite'");
+                }
+            }
+        } finally {
+            $_SESSION = $saved;
+        }
+    }
 }
