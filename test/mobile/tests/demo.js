@@ -432,18 +432,20 @@ module.exports = [
     name: "flights: desktop column headers sort both ways",
     async run({ page }) {
       const NARROW = { width: 390, height: 844 };
-      const WIDE = { width: 1280, height: 900 };
+      // Leave room for the 300px sidebar and the 1050px flight table.
+      const WIDE = { width: 1440, height: 900 };
       try {
         await h.showFlightsView(page);
         await page.setViewport(WIDE);
-        // Entering pane layout keeps the current view open; Flights then fills
-        // the wide container so the sticky header row is rendered.
+        // Entering desktop layout keeps the current view open in the lower
+        // pane; Flights then fills the wide container so the sticky header row
+        // is rendered.
         await page.waitForFunction(
           () =>
-            document.body.classList.contains("pane-layout") &&
+            document.body.classList.contains("desktop-layout") &&
             document
               .getElementById("view-flights")
-              .classList.contains("is-open"),
+              .classList.contains("is-active"),
           { timeout: 20000 }
         );
         await page.waitForFunction(
@@ -512,7 +514,7 @@ module.exports = [
       } finally {
         await page.setViewport(NARROW);
         await page.waitForFunction(
-          () => !document.body.classList.contains("pane-layout"),
+          () => !document.body.classList.contains("desktop-layout"),
           { timeout: 10000 }
         );
       }

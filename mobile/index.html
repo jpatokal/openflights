@@ -59,23 +59,34 @@
         </div>
       </div>
 
-      <div id="filter-panel" class="app-header__filters" hidden style="display: none">
+      <div
+        id="filter-panel"
+        class="app-header__filters"
+        role="group"
+        aria-label="Filters"
+        hidden
+        style="display: none"
+      >
         <label class="field field--inline">
+          <span class="field__label">Year</span>
           <select id="year-select" class="select" aria-label="Year">
             <option value="0">All years</option>
           </select>
         </label>
         <label class="field field--inline">
+          <span class="field__label">Carrier</span>
           <select id="carrier-select" class="select" aria-label="Carrier">
             <option value="0">All carriers</option>
           </select>
         </label>
         <label class="field field--inline">
+          <span class="field__label">Mode</span>
           <select id="mode-select" class="select" aria-label="Mode">
             <option value="0">All modes</option>
           </select>
         </label>
         <label class="field field--inline">
+          <span class="field__label">Class</span>
           <select id="class-select" class="select" aria-label="Class">
             <option value="0">All classes</option>
           </select>
@@ -86,346 +97,169 @@
           type="button"
           aria-label="Clear filters"
         >
-          Clear
+          Clear filters
         </button>
       </div>
-    </header>
 
-    <main class="app-main">
       <section
-        id="view-overview"
-        class="view view--scroll"
-        aria-label="Overview"
+        id="sidebar-account"
+        class="sidebar-section sidebar-section--desktop"
+        aria-label="Login"
       >
-        <div class="pane-bar" data-pane-bar="overview">
-          <span class="pane-bar__title">Overview</span>
-          <span class="pane-bar__actions">
-            <button
-              class="pane-bar__icon pane-bar__size"
-              type="button"
-              data-pane-size="overview"
-              data-state="split"
-              aria-label="Open the overview pane in split view"
-            >
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="split"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <rect
-                  x="4"
-                  y="4"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-                <rect
-                  x="4"
-                  y="13"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-              </svg>
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="maximize"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="restore"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-            <button
-              class="pane-bar__icon"
-              type="button"
-              data-pane-hide="overview"
-              aria-label="Hide the overview pane"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 12h14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </span>
-        </div>
-        <div id="overview-body" class="view__scroll-body"></div>
+        <p id="sidebar-account-status" class="sidebar-account-status" hidden></p>
+        <div id="sidebar-login-slot"></div>
+        <p id="sidebar-signup" class="sidebar-signup">
+          <a class="btn btn--white" href="/html/settings?new=yes">Sign up</a>
+        </p>
       </section>
 
       <section
-        id="view-flights"
-        class="view view--scroll"
-        aria-label="Flights"
+        id="sidebar-summary"
+        class="sidebar-section sidebar-section--desktop"
+        aria-label="Summary"
       >
-        <div class="pane-bar" data-pane-bar="flights">
-          <span class="pane-bar__title">Flights</span>
-          <span class="pane-bar__actions">
-            <button
-              class="pane-bar__icon pane-bar__size"
-              type="button"
-              data-pane-size="flights"
-              data-state="split"
-              aria-label="Open the flights pane in split view"
-            >
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="split"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <rect
-                  x="4"
-                  y="4"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-                <rect
-                  x="4"
-                  y="13"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-              </svg>
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="maximize"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="restore"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-            <button
-              class="pane-bar__icon"
-              type="button"
-              data-pane-hide="flights"
-              aria-label="Hide the flights pane"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 12h14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </span>
+        <div class="sidebar-summary">
+          <div class="sidebar-summary__row">
+            <span>Segments</span>
+            <strong id="sidebar-segments">—</strong>
+          </div>
+          <div class="sidebar-summary__row">
+            <span id="sidebar-distance-label">Distance</span>
+            <strong id="sidebar-distance">—</strong>
+          </div>
+          <div class="sidebar-summary__row">
+            <span>Time</span>
+            <strong id="sidebar-time">—</strong>
+          </div>
         </div>
-        <div id="flights-body" class="view__scroll-body">
-          <div class="flights-toolbar">
-            <div id="airport-filter" class="airport-filter" hidden>
-              <span id="airport-filter-text" class="airport-filter__text"></span>
-              <button
-                id="airport-filter-clear"
-                class="airport-filter__clear"
-                type="button"
-                aria-label="Clear airport filter"
-              >
-                ✕
-              </button>
-            </div>
-            <div class="search-field">
+      </section>
+
+      <section
+        id="sidebar-controls"
+        class="sidebar-section sidebar-section--desktop"
+        aria-label="Controls"
+      >
+        <div class="sidebar-actions">
+          <button id="sidebar-overview-btn" class="btn btn--white" type="button">
+            <svg
+              class="view-icon"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z"
+                fill="currentColor"
+              />
+            </svg>
+            <span>Overview</span>
+          </button>
+          <button
+            id="sidebar-flights-btn"
+            class="btn btn--white"
+            type="button"
+          >
+            <svg
+              class="view-icon"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"
+                fill="currentColor"
+              />
+            </svg>
+            <span>List flights</span>
+          </button>
+          <button
+            id="sidebar-add-flight"
+            class="btn btn--white"
+            type="button"
+            hidden
+          >
+            Add flight
+          </button>
+          <button id="sidebar-import" class="btn btn--white" type="button" hidden>
+            Import flights
+          </button>
+        </div>
+      </section>
+    </header>
+
+    <main class="app-main">
+      <section id="view-map" class="view view--map is-active" aria-label="Map">
+        <div id="map" class="map"></div>
+      </section>
+
+      <div id="desktop-lower">
+        <div id="desktop-lower-bar" class="desktop-lower-bar">
+          <div
+            class="desktop-lower-tabs"
+            role="tablist"
+            aria-label="Lower pane"
+          >
+            <button
+              class="desktop-lower-tab"
+              type="button"
+              role="tab"
+              data-lower="flights"
+              aria-selected="false"
+            >
               <svg
-                class="search-field__icon"
+                class="view-icon"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"
+                  fill="currentColor"
+                />
+              </svg>
+              <span>Flights</span>
+            </button>
+            <button
+              class="desktop-lower-tab"
+              type="button"
+              role="tab"
+              data-lower="overview"
+              aria-selected="false"
+            >
+              <svg
+                class="view-icon"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z"
+                  fill="currentColor"
+                />
+              </svg>
+              <span>Overview</span>
+            </button>
+          </div>
+          <div class="desktop-lower-actions">
+            <button
+              id="desktop-lower-expand"
+              class="icon-btn desktop-lower-expand"
+              type="button"
+              aria-label="Expand lower pane"
+              aria-pressed="false"
+              title="Expand lower pane"
+            >
+              <svg
+                class="desktop-lower-expand__icon desktop-lower-expand__icon--expand"
                 viewBox="0 0 24 24"
                 width="16"
                 height="16"
                 aria-hidden="true"
               >
-                <circle
-                  cx="11"
-                  cy="11"
-                  r="7"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-                <path
-                  d="M20 20l-3.5-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-              <input
-                id="flight-search"
-                class="search"
-                type="search"
-                aria-label="Search flights"
-              />
-            </div>
-            <div class="sort-control">
-              <select
-                id="flight-sort"
-                class="select"
-                aria-label="Sort by column"
-              >
-                <option value="date">Date</option>
-                <option value="from">From</option>
-                <option value="to">To</option>
-                <option value="number">Nr.</option>
-                <option value="distance">Distance</option>
-                <option value="time">Time</option>
-                <option value="carrier">Carrier</option>
-                <option value="vehicle">Vehicle</option>
-                <option value="seat">Seat</option>
-                <option value="class">Class</option>
-                <option value="reason">Reason</option>
-                <option value="trip">Trip</option>
-              </select>
-              <button
-                id="flight-sort-dir"
-                class="sort-dir"
-                type="button"
-                aria-label="Sort Date: Newest first"
-                title="Sort Date: Newest first"
-              >
-                ↓
-              </button>
-            </div>
-          </div>
-          <p id="flight-count" class="flight-count" aria-live="polite"></p>
-          <div id="flight-list" class="flight-list"></div>
-        </div>
-      </section>
-
-      <section id="view-map" class="view view--map is-active" aria-label="Map">
-        <div class="pane-bar" data-pane-bar="map">
-          <span class="pane-bar__title">Map</span>
-          <span class="pane-bar__actions">
-            <button
-              class="pane-bar__icon pane-bar__size"
-              type="button"
-              data-pane-size="map"
-              data-state="split"
-              aria-label="Open the map pane in split view"
-            >
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="split"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <rect
-                  x="4"
-                  y="4"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-                <rect
-                  x="4"
-                  y="13"
-                  width="16"
-                  height="7"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-              </svg>
-              <svg
-                class="pane-bar__glyph"
-                data-glyph="maximize"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
                 <path
                   d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"
                   fill="none"
@@ -436,11 +270,10 @@
                 />
               </svg>
               <svg
-                class="pane-bar__glyph"
-                data-glyph="restore"
+                class="desktop-lower-expand__icon desktop-lower-expand__icon--restore"
                 viewBox="0 0 24 24"
-                width="18"
-                height="18"
+                width="16"
+                height="16"
                 aria-hidden="true"
               >
                 <path
@@ -454,30 +287,111 @@
               </svg>
             </button>
             <button
-              class="pane-bar__icon"
+              id="desktop-lower-close"
+              class="icon-btn"
               type="button"
-              data-pane-hide="map"
-              aria-label="Hide the map pane"
+              aria-label="Close lower pane"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 12h14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
+              ✕
             </button>
-          </span>
+          </div>
         </div>
-        <div id="map" class="map"></div>
-      </section>
+
+        <section
+          id="view-overview"
+          class="view view--scroll"
+          aria-label="Overview"
+        >
+          <div id="overview-body" class="view__scroll-body"></div>
+        </section>
+
+        <section
+          id="view-flights"
+          class="view view--scroll"
+          aria-label="Flights"
+        >
+          <div id="flights-body" class="view__scroll-body">
+            <div class="flights-toolbar">
+              <div id="airport-filter" class="airport-filter" hidden>
+                <span
+                  id="airport-filter-text"
+                  class="airport-filter__text"
+                ></span>
+                <button
+                  id="airport-filter-clear"
+                  class="airport-filter__clear"
+                  type="button"
+                  aria-label="Clear airport filter"
+                >
+                  ✕
+                </button>
+              </div>
+              <div class="search-field">
+                <svg
+                  class="search-field__icon"
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="11"
+                    cy="11"
+                    r="7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M20 20l-3.5-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <input
+                  id="flight-search"
+                  class="search"
+                  type="search"
+                  aria-label="Search flights"
+                />
+              </div>
+              <div class="sort-control">
+                <select
+                  id="flight-sort"
+                  class="select"
+                  aria-label="Sort by column"
+                >
+                  <option value="date">Date</option>
+                  <option value="from">From</option>
+                  <option value="to">To</option>
+                  <option value="number">Nr.</option>
+                  <option value="distance">Distance</option>
+                  <option value="time">Time</option>
+                  <option value="carrier">Carrier</option>
+                  <option value="vehicle">Vehicle</option>
+                  <option value="seat">Seat</option>
+                  <option value="class">Class</option>
+                  <option value="reason">Reason</option>
+                  <option value="trip">Trip</option>
+                </select>
+                <button
+                  id="flight-sort-dir"
+                  class="sort-dir"
+                  type="button"
+                  aria-label="Sort Date: Newest first"
+                  title="Sort Date: Newest first"
+                >
+                  ↓
+                </button>
+              </div>
+            </div>
+            <p id="flight-count" class="flight-count" aria-live="polite"></p>
+            <div id="flight-list" class="flight-list"></div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <button
@@ -595,30 +509,32 @@
           </div>
         </div>
 
-        <form id="login-form" class="sheet__section">
-          <h3>Log in</h3>
-          <label class="field">
-            <span class="field__label">Username</span>
-            <input
-              id="login-username"
-              class="input"
-              type="text"
-              name="username"
-              autocomplete="username"
-            />
-          </label>
-          <label class="field">
-            <span class="field__label">Password</span>
-            <input
-              id="login-password"
-              class="input"
-              type="password"
-              name="password"
-              autocomplete="current-password"
-            />
-          </label>
-          <button class="btn" type="submit">Log in</button>
-        </form>
+        <div id="sheet-login-slot">
+          <form id="login-form" class="sheet__section">
+            <h3>Log in</h3>
+            <label class="field">
+              <span class="field__label">Username</span>
+              <input
+                id="login-username"
+                class="input"
+                type="text"
+                name="username"
+                autocomplete="username"
+              />
+            </label>
+            <label class="field">
+              <span class="field__label">Password</span>
+              <input
+                id="login-password"
+                class="input"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+              />
+            </label>
+            <button class="btn" type="submit">Log in</button>
+          </form>
+        </div>
 
         <div class="sheet__section sheet__section--actions">
           <button id="sheet-done" class="btn btn--ghost" type="button">

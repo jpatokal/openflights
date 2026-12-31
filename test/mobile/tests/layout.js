@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Large-screen pane layout: Map, Flights and Overview stack vertically, one or
- * two panes are open at a time, and each pane can grow, shrink or maximise.
- * Each test restores the suite's phone-sized viewport before finishing.
+ * Desktop layout: the header becomes a fixed right-hand sidebar and the map
+ * stays visible in the left workspace, with one optional lower pane for the
+ * flight list or stats. Phones keep the tabbed, single-view layout.
  */
 
 const h = require("../lib/harness");
@@ -13,7 +13,8 @@ const WIDE = { width: 1280, height: 900 };
 
 async function enterLarge(page) {
   await page.setViewport(WIDE);
-  // Reload so every test starts from the documented default: map open only.
+  // Reload so every test starts from the documented default: sidebar shown,
+  // map visible and the lower pane closed.
   await page.reload({ waitUntil: "domcontentloaded" });
   await h.waitForAppReady(page);
   await page.waitForFunction(
@@ -21,8 +22,7 @@ async function enterLarge(page) {
       const ctx = window.__openflightsMap;
       const size = ctx && ctx.map ? ctx.map.getSize() : null;
       return (
-        document.body.classList.contains("pane-layout") &&
-        document.getElementById("view-map").classList.contains("is-open") &&
+        document.body.classList.contains("desktop-layout") &&
         size &&
         size[1] > 0 &&
         ctx.airportLayerSource.getFeatures().length > 0
@@ -33,56 +33,110 @@ async function enterLarge(page) {
   await h.sleep(200);
 }
 
-async function panes(page) {
+async function leaveLarge(page) {
+  await page.setViewport(NARROW);
+  await page.waitForFunction(
+    () => !document.body.classList.contains("desktop-layout"),
+    { timeout: 10000 }
+  );
+}
+
+async function layoutState(page) {
   return page.evaluate(() => {
-    const names = ["map", "flights", "overview"];
-    const out = {};
-    names.forEach((name) => {
-      const el = document.getElementById("view-" + name);
-      const rect = el.getBoundingClientRect();
-      out[name] = {
-        open: el.classList.contains("is-open"),
-        closed: el.classList.contains("is-closed"),
-        top: Math.round(rect.top),
-        height: Math.round(rect.height),
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        top: Math.round(r.top),
+        right: Math.round(r.right),
+        bottom: Math.round(r.bottom),
+        left: Math.round(r.left),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        display: getComputedStyle(el).display,
+        hidden: el.hidden === true,
+        borderTop: getComputedStyle(el).borderTopWidth,
       };
-    });
+    };
+    const byId = (id) => box(document.getElementById(id));
     const ctx = window.__openflightsMap;
+    const lower = document.getElementById("desktop-lower");
     return {
-      map: out.map,
-      flights: out.flights,
-      overview: out.overview,
-      order: names.slice().sort((a, b) => out[a].top - out[b].top),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      desktop: document.body.classList.contains("desktop-layout"),
+      sidebar: box(document.querySelector(".app-header")),
+      main: box(document.querySelector(".app-main")),
+      map: byId("view-map"),
+      flights: byId("view-flights"),
+      overview: byId("view-overview"),
+      lower: box(lower),
+      lowerOpen: lower.classList.contains("is-open"),
+      activeLower: Array.from(lower.querySelectorAll(".view.is-active")).map(
+        (el) => el.id
+      ),
       mapSize: ctx && ctx.map ? ctx.map.getSize() : null,
       tabbar: getComputedStyle(document.querySelector(".tabbar")).display,
-      bars: Object.fromEntries(
-        names.map((name) => [
-          name,
-          getComputedStyle(
-            document.querySelector("#view-" + name + " .pane-bar")
-          ).display,
-        ])
-      ),
-      buttons: Object.fromEntries(
-        names.map((name) => {
-          const size = document.querySelector(
-            '[data-pane-size="' + name + '"]'
-          );
-          const hide = document.querySelector(
-            '[data-pane-hide="' + name + '"]'
-          );
-          return [
-            name,
-            {
-              size: size.disabled,
-              hide: hide.disabled,
-              state: size.dataset.state || "",
-            },
-          ];
-        })
-      ),
+      filterToggle: box(document.getElementById("filter-toggle")),
+      filterPanel: box(document.getElementById("filter-panel")),
+      userChip: box(document.getElementById("user-chip")),
+      loginForm: box(document.getElementById("login-form")),
+      accountSection: box(document.getElementById("sidebar-account")),
+      brand: box(document.querySelector(".brand")),
+      about: box(document.getElementById("about-link")),
+      addFlight: box(document.getElementById("sidebar-add-flight")),
+      importBtn: box(document.getElementById("sidebar-import")),
+      flightsBtn: box(document.getElementById("sidebar-flights-btn")),
+      overviewBtn: box(document.getElementById("sidebar-overview-btn")),
+      flightsBtnLabel: document
+        .getElementById("sidebar-flights-btn")
+        .textContent.trim(),
+      overviewBtnLabel: document
+        .getElementById("sidebar-overview-btn")
+        .textContent.trim(),
+      addFlightLabel: document
+        .getElementById("sidebar-add-flight")
+        .textContent.trim(),
+      summary: box(document.getElementById("sidebar-summary")),
+      sidebarHeadings: Array.from(document.querySelectorAll(".app-header h3"))
+        .filter((el) => getComputedStyle(el).display !== "none")
+        .map((el) => el.textContent.trim()),
+      sidebarSections: Array.from(
+        document.querySelectorAll(".sidebar-section--desktop")
+      ).map((el) => getComputedStyle(el).display),
+      tabs: Array.from(
+        document.querySelectorAll("#desktop-lower-bar [data-lower]")
+      ).map((el) => ({
+        lower: el.dataset.lower,
+        active: el.classList.contains("is-active"),
+        selected: el.getAttribute("aria-selected"),
+        display: getComputedStyle(el).display,
+        label: el.textContent.trim(),
+        icon: !!el.querySelector("svg"),
+      })),
+      lowerBar: box(document.getElementById("desktop-lower-bar")),
     };
   });
+}
+
+function tabState(state, lower) {
+  return state.tabs.find((tab) => tab.lower === lower);
+}
+
+async function waitForLower(page, view, open) {
+  await page.waitForFunction(
+    (view, open) => {
+      const lower = document.getElementById("desktop-lower");
+      const target = document.getElementById("view-" + view);
+      const isOpen = lower.classList.contains("is-open");
+      return open
+        ? isOpen && target.classList.contains("is-active")
+        : !isOpen && !target.classList.contains("is-active");
+    },
+    { timeout: 10000 },
+    view,
+    open
+  );
+  await h.sleep(150);
 }
 
 // First visible airport/cluster of the given kind, in page coordinates.
@@ -176,44 +230,164 @@ async function clippedLabels(page) {
 
 module.exports = [
   {
-    name: "layout: large screens stack three panes and hide the tab bar",
+    name: "layout: desktop uses a right sidebar and keeps the map visible",
     async run({ page }) {
       try {
         await enterLarge(page);
-        const p = await panes(page);
+        const p = await layoutState(page);
 
+        h.assert(p.desktop, "desktop layout class is applied");
         h.assertEqual(p.tabbar, "none", "the tab bar is hidden");
-        h.assertEqual(p.bars.map, "flex", "map bar is visible");
-        h.assertEqual(p.bars.flights, "flex", "flights bar is visible");
-        h.assertEqual(p.bars.overview, "flex", "overview bar is visible");
-        h.assertEqual(
-          p.order.join(","),
-          "map,flights,overview",
-          "panes are stacked map, flights, overview"
+        h.assert(
+          p.sidebar.width >= 280 && p.sidebar.width <= 320,
+          "the sidebar is about 300px wide (got " + p.sidebar.width + ")"
         );
-        h.assert(p.map.open, "the map pane is open by default");
-        h.assert(!p.flights.open, "the flights pane starts closed");
-        h.assert(!p.overview.open, "the overview pane starts closed");
-        h.assert(p.map.height > 400, "the map fills the free space");
-        h.assert(p.flights.height < 60, "a closed pane shows only its bar");
+        h.assert(
+          Math.abs(p.sidebar.right - p.viewport.width) <= 1,
+          "the sidebar is flush with the right edge"
+        );
+        h.assert(p.sidebar.top === 0, "the sidebar starts at the top");
+        h.assert(
+          p.sidebar.height >= p.viewport.height - 1,
+          "the sidebar is full height"
+        );
+        h.assert(
+          Math.abs(p.main.right - p.sidebar.left) <= 2,
+          "the workspace ends at the sidebar"
+        );
+        h.assert(
+          p.main.bottom <= p.viewport.height,
+          "the workspace stays inside the viewport"
+        );
+        h.assert(
+          p.map.display !== "none" && p.map.height > 400,
+          "the map is visible and fills the workspace"
+        );
+        h.assert(
+          p.mapSize && p.mapSize[1] > 0,
+          "the map was sized against its visible container"
+        );
+        h.assert(!p.lowerOpen, "the lower pane starts closed");
+        h.assertEqual(p.lower.display, "none", "the lower pane takes no space");
 
-        // A single open pane is already full height and cannot be hidden.
-        h.assert(p.buttons.map.size, "map cannot resize");
-        h.assertEqual(
-          p.buttons.map.state,
-          "restore",
-          "map is already full height"
+        // Top bar controls now live in the sidebar.
+        h.assert(p.brand.display !== "none", "the logo is visible");
+        h.assert(p.brand.left >= p.sidebar.left, "the logo is in the sidebar");
+        h.assert(p.about.display !== "none", "the About link is visible");
+        h.assert(p.about.left >= p.sidebar.left, "About is in the sidebar");
+        h.assert(
+          p.filterToggle.display !== "none" && p.filterToggle.height > 0,
+          "the Filter button is visible in the sidebar"
         );
-        h.assert(p.buttons.map.hide, "map cannot be hidden");
-        h.assert(!p.buttons.flights.size, "flights can be opened");
-        h.assertEqual(
-          p.buttons.flights.state,
-          "split",
-          "closed panes offer split view"
+        h.assert(
+          p.filterToggle.left >= p.sidebar.left,
+          "the Filter button lives in the sidebar"
         );
-        h.assert(p.buttons.flights.hide, "a closed pane cannot be hidden");
+        h.assert(
+          p.filterPanel.hidden && p.filterPanel.display === "none",
+          "the filter controls start hidden behind the Filter button"
+        );
+
+        // Signed out: the inline login form replaces the Login chip and sits
+        // at the top of the sidebar, above the Filter button.
+        h.assert(
+          !p.loginForm.hidden && p.loginForm.height > 0,
+          "the login form is shown inline in the sidebar"
+        );
+        h.assert(
+          p.loginForm.left >= p.sidebar.left,
+          "the login form lives in the sidebar"
+        );
+        h.assert(
+          p.loginForm.top < p.filterToggle.top,
+          "the login form is above the Filter button"
+        );
+        h.assert(
+          p.loginForm.top < p.summary.top,
+          "the login form is at the top of the sidebar"
+        );
+        h.assertEqual(
+          p.userChip.display,
+          "none",
+          "the redundant Login chip is hidden"
+        );
+        h.assertEqual(
+          p.sidebarHeadings.length,
+          0,
+          "sidebar sections have no visible Account/Summary/Control labels"
+        );
+        h.assert(
+          p.addFlight.hidden && p.addFlight.display === "none",
+          "Add flight is hidden while signed out"
+        );
+        h.assert(
+          p.importBtn.hidden && p.importBtn.display === "none",
+          "Import flights is hidden while signed out"
+        );
+        h.assert(
+          !p.flightsBtn.hidden && p.flightsBtn.height > 0,
+          "List flights is available while signed out"
+        );
+        h.assert(
+          !p.summary.hidden && p.summary.height > 0,
+          "the stats are visible"
+        );
+        h.assertEqual(
+          p.flightsBtnLabel,
+          "List flights",
+          "the flights control is labelled List flights"
+        );
+        h.assertEqual(
+          p.addFlightLabel,
+          "Add flight",
+          "the add control is labelled Add flight"
+        );
+        h.assert(
+          p.loginForm.top < p.summary.top &&
+            p.summary.top < p.filterToggle.top &&
+            p.filterToggle.top < p.overviewBtn.top &&
+            p.overviewBtn.top < p.flightsBtn.top,
+          "sections are ordered account, stats, then Filter, Overview, List flights"
+        );
+        h.assert(
+          p.accountSection.borderTop === "0px" && p.summary.borderTop !== "0px",
+          "a divider separates the account block from the stats"
+        );
+
+        const authButtons = await page.evaluate(() => {
+          const style = (el) => {
+            const s = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return {
+              bg: s.backgroundColor,
+              color: s.color,
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+              primary: el.classList.contains("btn--primary"),
+            };
+          };
+          return {
+            login: style(
+              document.querySelector('#login-form button[type="submit"]')
+            ),
+            signup: style(document.querySelector("#sidebar-signup .btn")),
+          };
+        });
+        h.assert(
+          authButtons.login.bg !== authButtons.signup.bg,
+          "Sign up is not highlighted like Log in"
+        );
+        h.assert(
+          !authButtons.signup.primary,
+          "Sign up uses the plain button style"
+        );
+        h.assert(
+          Math.abs(authButtons.login.width - authButtons.signup.width) <= 2 &&
+            Math.abs(authButtons.login.height - authButtons.signup.height) <= 2,
+          "Log in and Sign up have the same button size"
+        );
       } finally {
-        await page.setViewport(NARROW);
+        await leaveLarge(page);
       }
     },
   },
@@ -233,281 +407,348 @@ module.exports = [
             JSON.stringify(result.clipped.slice(0, 5))
         );
       } finally {
-        await page.setViewport(NARROW);
+        await leaveLarge(page);
       }
     },
   },
   {
-    name: "layout: the size button grows flights, then makes it full screen",
+    name: "layout: the lower pane switches between flights and overview and closes",
     async run({ page }) {
       try {
         await enterLarge(page);
+        const base = await layoutState(page);
 
-        // Closed -> half, alongside the map.
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(
-          () =>
-            document
-              .getElementById("view-flights")
-              .classList.contains("is-open"),
-          { timeout: 10000 }
-        );
-        await h.sleep(200);
-        const half = await panes(page);
-        h.assert(half.map.open && half.flights.open, "map and flights open");
-        h.assert(
-          Math.abs(half.map.height - half.flights.height) <= 2,
-          "open panes split the height evenly"
+        await h.click(page, "#sidebar-flights-btn");
+        await waitForLower(page, "flights", true);
+        const flights = await layoutState(page);
+
+        h.assert(flights.lowerOpen, "the lower pane opens");
+        h.assertEqual(
+          flights.activeLower.join(","),
+          "view-flights",
+          "flights fills the lower pane"
         );
         h.assert(
-          half.mapSize && half.mapSize[1] <= half.map.height,
-          "the map resized to its half"
+          flights.map.display !== "none" && flights.map.height >= 220,
+          "the map stays visible above the lower pane"
+        );
+        h.assert(
+          flights.flights.height > 200,
+          "the flights pane has a usable height"
+        );
+        h.assert(
+          flights.map.bottom <= flights.flights.top + 2,
+          "the map sits above the lower pane"
+        );
+        h.assert(
+          flights.map.height < base.map.height,
+          "the map shrinks to make room for the lower pane"
+        );
+        h.assert(
+          flights.mapSize && flights.mapSize[1] > 0,
+          "the map resized with the lower pane"
+        );
+        h.assert(tabState(flights, "flights").active, "Flights tab is active");
+        h.assertEqual(
+          tabState(flights, "flights").selected,
+          "true",
+          "Flights tab is selected"
         );
         h.assertEqual(
-          half.buttons.flights.state,
-          "maximize",
-          "a half-height pane offers full height"
+          tabState(flights, "flights").label,
+          "Flights",
+          "the lower tab is named like the mobile tab"
         );
         h.assert(
-          !half.buttons.flights.hide,
-          "a half-height pane can be hidden"
+          tabState(flights, "flights").icon,
+          "the Flights tab uses the mobile icon"
         );
-
-        // Half -> full: the size button must grow the pane, not close it.
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(
-          () =>
-            document
-              .getElementById("view-map")
-              .classList.contains("is-closed") &&
-            document
-              .getElementById("view-flights")
-              .classList.contains("is-open"),
-          { timeout: 10000 }
-        );
-        await h.sleep(200);
-        const full = await panes(page);
-        h.assert(full.flights.open && !full.map.open, "flights is maximised");
-        h.assert(
-          full.flights.height > half.flights.height + 50,
-          "flights grew to full height"
-        );
-        h.assertEqual(full.bars.map, "flex", "the map bar stays visible");
         h.assertEqual(
-          full.buttons.flights.state,
-          "restore",
-          "a maximised pane offers restore"
+          flights.flightsBtnLabel,
+          "List flights",
+          "the sidebar flights control is labelled List flights"
+        );
+        h.assertEqual(
+          flights.overviewBtnLabel,
+          "Overview",
+          "the sidebar overview button uses the mobile name"
         );
 
-        // Full -> half: the size button restores the pair.
-        await h.click(page, '[data-pane-size="flights"]');
+        const scrolling = await page.evaluate(() => {
+          const body = document.getElementById("flights-body");
+          return {
+            overflowY: getComputedStyle(body).overflowY,
+            clientHeight: body.clientHeight,
+          };
+        });
+        h.assert(
+          scrolling.overflowY === "auto" || scrolling.overflowY === "scroll",
+          "the flights pane scrolls internally"
+        );
+        h.assert(scrolling.clientHeight > 0, "the flights body has height");
+
+        // The expand toggle sits next to Close and hides the map when active.
+        const paneActions = await page.evaluate(() => {
+          const expand = document
+            .getElementById("desktop-lower-expand")
+            .getBoundingClientRect();
+          const close = document
+            .getElementById("desktop-lower-close")
+            .getBoundingClientRect();
+          return {
+            expandRight: Math.round(expand.right),
+            closeLeft: Math.round(close.left),
+            pressed: document
+              .getElementById("desktop-lower-expand")
+              .getAttribute("aria-pressed"),
+          };
+        });
+        h.assert(
+          paneActions.expandRight <= paneActions.closeLeft + 1,
+          "the fullscreen toggle sits next to the close button"
+        );
+        h.assertEqual(
+          paneActions.pressed,
+          "false",
+          "the lower pane starts unexpanded"
+        );
+
+        await h.click(page, "#desktop-lower-expand");
         await page.waitForFunction(
-          () =>
-            document.getElementById("view-map").classList.contains("is-open"),
+          () => document.body.classList.contains("desktop-lower-expanded"),
           { timeout: 10000 }
         );
-        const restored = await panes(page);
-        h.assert(
-          restored.map.open && restored.flights.open,
-          "the size button restores the even split"
-        );
-
-        // Half -> closed: the hide button collapses the pane.
-        await h.click(page, '[data-pane-hide="flights"]');
-        await page.waitForFunction(
-          () =>
-            document
-              .getElementById("view-flights")
-              .classList.contains("is-closed"),
-          { timeout: 10000 }
-        );
-        const closed = await panes(page);
-        h.assert(closed.map.open && !closed.flights.open, "flights hidden");
-      } finally {
-        await page.setViewport(NARROW);
-      }
-    },
-  },
-  {
-    name: "layout: clicking a pane bar expands or collapses it",
-    async run({ page }) {
-      try {
-        await enterLarge(page);
-
-        // Collapsed -> half, alongside the map.
-        await h.click(page, "#view-flights .pane-bar__title");
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-        await h.sleep(200);
-        let p = await panes(page);
-        h.assert(p.map.open && p.flights.open, "the bar click expands flights");
-        h.assert(
-          Math.abs(p.map.height - p.flights.height) <= 2,
-          "the bar click opens flights at half height"
-        );
-
-        // Half -> collapsed.
-        await h.click(page, "#view-flights .pane-bar__title");
-        await page.waitForFunction(() =>
-          document
-            .getElementById("view-flights")
-            .classList.contains("is-closed")
-        );
-        p = await panes(page);
-        h.assert(p.map.open && !p.flights.open, "the bar click hides flights");
-
-        // A sole open pane ignores bar clicks.
-        await h.click(page, "#view-map .pane-bar__title");
         await h.sleep(150);
-        p = await panes(page);
-        h.assert(p.map.open && !p.flights.open, "the sole pane stays put");
-
-        // Buttons are excluded: hiding must not be undone by the bar handler.
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
+        const expanded = await layoutState(page);
+        h.assertEqual(expanded.map.display, "none", "expanding hides the map");
+        h.assert(
+          expanded.lower.height > flights.lower.height + 50,
+          "the lower pane expands to fill the workspace"
         );
-        await h.click(page, '[data-pane-hide="flights"]');
-        await page.waitForFunction(() =>
-          document
-            .getElementById("view-flights")
-            .classList.contains("is-closed")
+        h.assert(
+          expanded.flights.height > flights.flights.height + 50,
+          "the flights content grows"
         );
-        p = await panes(page);
-        h.assert(!p.flights.open, "the hide button does not trigger the bar");
-      } finally {
-        await page.setViewport(NARROW);
-      }
-    },
-  },
-  {
-    name: "layout: at most two panes are open, newest wins",
-    async run({ page }) {
-      try {
-        await enterLarge(page);
-
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-
-        await h.click(page, '[data-pane-size="overview"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-overview").classList.contains("is-open")
-        );
-        let p = await panes(page);
-        h.assert(!p.flights.open, "opening overview closed flights");
         h.assertEqual(
-          [p.map.open, p.flights.open, p.overview.open].filter(Boolean).length,
-          2,
-          "two panes open"
+          await page.$eval("#desktop-lower-expand", (el) =>
+            el.getAttribute("aria-pressed")
+          ),
+          "true",
+          "the toggle reports the expanded state"
         );
 
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-        p = await panes(page);
-        h.assert(!p.overview.open, "opening flights closed overview");
-        h.assert(p.map.open && p.flights.open, "map and flights remain open");
-      } finally {
-        await page.setViewport(NARROW);
-      }
-    },
-  },
-  {
-    name: "layout: the last open pane cannot be closed",
-    async run({ page }) {
-      try {
-        await enterLarge(page);
-
-        h.assert(
-          await page.$eval('[data-pane-hide="map"]', (el) => el.disabled),
-          "hiding the only open pane is disabled"
-        );
-
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-
-        // Leaving flights as the only open pane disables both controls.
-        await h.click(page, '[data-pane-hide="map"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-map").classList.contains("is-closed")
-        );
-        const p = await panes(page);
-        h.assert(p.flights.open && !p.map.open, "flights became the only pane");
-        h.assert(
-          await page.$eval('[data-pane-hide="flights"]', (el) => el.disabled),
-          "hiding the remaining pane is disabled"
-        );
-        h.assert(
-          await page.$eval('[data-pane-size="flights"]', (el) => el.disabled),
-          "a full-height pane cannot grow further"
-        );
-      } finally {
-        await page.setViewport(NARROW);
-      }
-    },
-  },
-  {
-    name: "layout: full height keeps the other bars visible and restores",
-    async run({ page }) {
-      try {
-        await enterLarge(page);
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-        await h.sleep(200);
-        const before = await panes(page);
-
-        await h.click(page, '[data-pane-size="map"]');
+        await h.click(page, "#desktop-lower-expand");
         await page.waitForFunction(
-          () =>
-            document.getElementById("view-map").classList.contains("is-open") &&
-            document
-              .getElementById("view-flights")
-              .classList.contains("is-closed")
+          () => !document.body.classList.contains("desktop-lower-expanded"),
+          { timeout: 10000 }
         );
-        await h.sleep(250);
-        const full = await panes(page);
-
-        h.assert(full.map.open, "the map is open");
-        h.assert(!full.flights.open && !full.overview.open, "others closed");
-        h.assertEqual(
-          full.bars.flights,
-          "flex",
-          "the flights bar stays visible"
-        );
-        h.assertEqual(
-          full.bars.overview,
-          "flex",
-          "the overview bar stays visible"
+        await h.sleep(150);
+        const restored = await layoutState(page);
+        h.assert(
+          restored.map.display !== "none" && restored.map.height >= 220,
+          "restoring shows the map again"
         );
         h.assert(
-          full.map.height > before.map.height + 50,
-          "the map grew to full height"
+          Math.abs(restored.lower.height - flights.lower.height) <= 2,
+          "the lower pane returns to its previous height"
         );
         h.assertEqual(
-          await page.$eval('[data-pane-size="map"]', (el) => el.dataset.state),
-          "restore",
-          "the map size button offers restore"
+          await page.$eval("#desktop-lower-expand", (el) =>
+            el.getAttribute("aria-pressed")
+          ),
+          "false",
+          "the toggle reports the restored state"
         );
 
-        await h.click(page, '[data-pane-size="map"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
+        // Overview replaces flights without hiding the map.
+        await h.click(page, '#desktop-lower-bar [data-lower="overview"]');
+        await waitForLower(page, "overview", true);
+        const overview = await layoutState(page);
+        h.assertEqual(
+          overview.activeLower.join(","),
+          "view-overview",
+          "overview replaces flights in the same pane"
         );
-        const restored = await panes(page);
+        h.assertEqual(
+          overview.flights.display,
+          "none",
+          "flights is hidden while overview is shown"
+        );
+        h.assert(overview.map.height >= 220, "the map remains visible");
         h.assert(
-          restored.map.open && restored.flights.open,
-          "the previous pair is restored"
+          overview.overview.height > 200,
+          "the overview pane has height"
+        );
+        h.assert(
+          tabState(overview, "overview").active,
+          "Overview tab is active"
+        );
+        h.assertEqual(
+          tabState(overview, "overview").label,
+          "Overview",
+          "the lower tab is named Overview"
+        );
+        h.assert(
+          tabState(overview, "overview").icon,
+          "the Overview tab uses the mobile icon"
+        );
+        const overviewCards = await page.evaluate(() => {
+          const cards = Array.from(
+            document.querySelectorAll(
+              "#view-overview .view__scroll-body > .card"
+            )
+          );
+          return {
+            summary: getComputedStyle(
+              document.querySelector("#view-overview .overview-summary")
+            ).display,
+            visible: cards.filter(
+              (el) => getComputedStyle(el).display !== "none"
+            ).length,
+          };
+        });
+        h.assertEqual(
+          overviewCards.summary,
+          "none",
+          "the desktop Overview hides the Segments/Distance/Time block"
+        );
+        h.assert(
+          overviewCards.visible > 1,
+          "the remaining desktop Overview cards are still shown"
+        );
+
+        // Closing the lower pane gives the map its space back.
+        await h.click(page, "#desktop-lower-close");
+        await waitForLower(page, "overview", false);
+        const closed = await layoutState(page);
+        h.assert(!closed.lowerOpen, "the lower pane closes");
+        h.assertEqual(closed.lower.display, "none", "the lower pane is hidden");
+        h.assertEqual(
+          closed.activeLower.length,
+          0,
+          "no lower view remains active"
+        );
+        h.assert(
+          closed.map.height > flights.map.height,
+          "the map regains the lower pane's space"
+        );
+
+        // The Overview button reopens it; the shared tab switches back to Flights.
+        await h.click(page, "#sidebar-overview-btn");
+        await waitForLower(page, "overview", true);
+        const reopened = await layoutState(page);
+        h.assertEqual(
+          reopened.activeLower.join(","),
+          "view-overview",
+          "Overview opens the overview pane"
+        );
+        await h.click(page, '#desktop-lower-bar [data-lower="flights"]');
+        await waitForLower(page, "flights", true);
+        const switched = await layoutState(page);
+        h.assertEqual(
+          switched.activeLower.join(","),
+          "view-flights",
+          "the Flights tab switches back"
         );
       } finally {
-        await page.setViewport(NARROW);
+        await leaveLarge(page);
+      }
+    },
+  },
+  {
+    name: "layout: the Filter button reveals the filters and changes close them",
+    async run({ page }) {
+      try {
+        await enterLarge(page);
+        const before = await layoutState(page);
+        h.assert(before.filterPanel.hidden, "the filter controls start hidden");
+
+        await h.click(page, "#filter-toggle");
+        await page.waitForFunction(
+          () => !document.getElementById("filter-panel").hidden,
+          { timeout: 10000 }
+        );
+        await h.sleep(100);
+        const opened = await layoutState(page);
+        h.assert(
+          !opened.filterPanel.hidden && opened.filterPanel.height > 0,
+          "the Filter button reveals the controls"
+        );
+        h.assert(
+          opened.filterPanel.left >= opened.sidebar.left,
+          "the filter controls open inside the sidebar"
+        );
+        h.assert(
+          opened.filterPanel.borderTop !== "0px",
+          "the filter dialog is drawn as a distinct panel"
+        );
+        const filterLabels = await page.$$eval(
+          "#filter-panel .field__label",
+          (els) => els.map((el) => el.textContent.trim())
+        );
+        h.assertEqual(
+          filterLabels.join(","),
+          "Year,Carrier,Mode,Class",
+          "the filter dialog labels each control"
+        );
+        h.assertEqual(
+          await page.$eval("#clear-filters", (el) => el.textContent.trim()),
+          "Clear filters",
+          "the clear control names what it clears"
+        );
+
+        const filterStyle = () =>
+          page.$eval("#filter-toggle", (el) => {
+            const s = getComputedStyle(el);
+            return {
+              bg: s.backgroundColor,
+              border: s.borderColor,
+              color: s.color,
+              active: el.classList.contains("is-active"),
+            };
+          });
+        await page.mouse.move(10, 10);
+        const idleStyle = await filterStyle();
+
+        const value = await page.$eval("#carrier-select", (sel) => {
+          const option = Array.from(sel.options).find((o) => o.value !== "0");
+          return option ? option.value : "";
+        });
+        h.assert(value, "expected at least one carrier option");
+        await page.select("#carrier-select", value);
+        await page.waitForFunction(
+          () => document.getElementById("filter-panel").hidden,
+          { timeout: 10000 }
+        );
+        await h.waitForAppReady(page);
+        await page.mouse.move(10, 10);
+        const after = await layoutState(page);
+        h.assert(
+          after.filterPanel.hidden && after.filterPanel.height === 0,
+          "the filter controls close after choosing a carrier"
+        );
+        const activeStyle = await filterStyle();
+        h.assert(
+          activeStyle.active,
+          "the active-filter state is still tracked"
+        );
+        h.assertEqual(
+          activeStyle.bg,
+          idleStyle.bg,
+          "the Filter button has no active background highlight"
+        );
+        h.assertEqual(
+          activeStyle.border,
+          idleStyle.border,
+          "the Filter button has no active border highlight"
+        );
+        h.assertEqual(
+          activeStyle.color,
+          idleStyle.color,
+          "the Filter button has no active text highlight"
+        );
+      } finally {
+        await leaveLarge(page);
       }
     },
   },
@@ -546,11 +787,7 @@ module.exports = [
 
         h.assert(info.inOverlay, "chooser lives in the map overlay container");
         h.assertEqual(info.position, "static", "chooser is not a fixed sheet");
-        h.assertEqual(
-          info.backdrop,
-          "none",
-          "no modal backdrop on large screens"
-        );
+        h.assertEqual(info.backdrop, "none", "no modal backdrop on desktop");
         h.assert(
           info.top >= info.paneTop - 2 && info.bottom <= info.paneBottom + 2,
           "chooser is anchored inside the map pane"
@@ -558,12 +795,41 @@ module.exports = [
 
         await h.click(page, "#chooser-close");
       } finally {
-        await page.setViewport(NARROW);
+        await leaveLarge(page);
       }
     },
   },
   {
-    name: "layout: below the cutoff keeps the tab bar and one view",
+    name: "layout: an airport's Flights action opens the lower flights pane",
+    async run({ page }) {
+      try {
+        await enterLarge(page);
+        const pixel = await findFeaturePixel(page, "airport");
+        h.assert(pixel, "no visible airport found");
+
+        await page.mouse.click(pixel.x, pixel.y);
+        await page.waitForSelector("#airport-popup-flights", {
+          timeout: 10000,
+        });
+        await h.click(page, "#airport-popup-flights");
+        await waitForLower(page, "flights", true);
+
+        const p = await layoutState(page);
+        h.assert(p.map.height >= 220, "the map stays visible");
+        h.assertEqual(
+          p.activeLower.join(","),
+          "view-flights",
+          "flights opens in the lower pane"
+        );
+        const filtered = await page.$eval("#airport-filter", (el) => el.hidden);
+        h.assert(!filtered, "the airport filter is applied");
+      } finally {
+        await leaveLarge(page);
+      }
+    },
+  },
+  {
+    name: "layout: below the cutoff keeps the top bar and one view",
     async run({ page }) {
       try {
         await page.setViewport({ width: 900, height: 900 });
@@ -572,17 +838,36 @@ module.exports = [
         await h.click(page, '.tabbar__tab[data-view="map"]');
         await page.waitForFunction(
           () =>
-            !document.body.classList.contains("pane-layout") &&
+            !document.body.classList.contains("desktop-layout") &&
             document.querySelectorAll(".view.is-active").length === 1,
           { timeout: 10000 }
         );
-        const p = await panes(page);
+        const p = await layoutState(page);
+        h.assert(!p.desktop, "desktop layout is not applied");
         h.assert(p.tabbar !== "none", "the tab bar is visible");
-        h.assertEqual(p.bars.map, "none", "pane bars are hidden");
+        h.assert(
+          p.sidebar.top === 0 && p.sidebar.bottom <= p.map.top + 2,
+          "the header is a top bar above the views"
+        );
         h.assertEqual(
-          await page.$$eval(".view.is-active", (els) => els.length),
-          1,
-          "only one view is shown"
+          p.lowerBar.display,
+          "none",
+          "the lower pane bar is hidden"
+        );
+        h.assert(
+          p.filterToggle.display !== "none",
+          "the Filter toggle is available"
+        );
+        h.assertEqual(
+          p.sidebarSections.join(","),
+          "none,none,none",
+          "desktop sidebar sections are hidden"
+        );
+        h.assert(
+          await page.$eval("#view-map", (el) =>
+            el.classList.contains("is-active")
+          ),
+          "the map is the active view"
         );
       } finally {
         await page.setViewport(NARROW);

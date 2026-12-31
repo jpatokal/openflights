@@ -604,6 +604,41 @@ module.exports = [
         await page.waitForSelector("#tripit-sheet[hidden]", {
           timeout: 10000,
         });
+
+        // The sidebar Import control waits for an unresolved status check and
+        // opens the TripIt listing directly when the account is linked.
+        await page.setViewport({ width: 1280, height: 900 });
+        await page.waitForFunction(
+          () => document.body.classList.contains("desktop-layout"),
+          { timeout: 10000 }
+        );
+        await page.evaluate(() => {
+          const t = window.__openflightsDebug.state.tripit;
+          t.checked = false;
+          t.lastChecked = 0;
+        });
+        await h.click(page, "#sidebar-import");
+        await page.waitForSelector("#tripit-sheet:not([hidden])", {
+          timeout: 10000,
+        });
+        h.assert(
+          await page.$eval("#user-sheet", (el) => el.hidden),
+          "Import flights opens the TripIt listing once status resolves"
+        );
+        await page.waitForSelector(".tripit-trip", { timeout: 10000 });
+        await h.click(page, "#tripit-close");
+        await page.waitForSelector("#tripit-sheet[hidden]", {
+          timeout: 10000,
+        });
+        await page.waitForFunction(
+          () => !window.__openflightsDebug.state.loading,
+          { timeout: 15000 }
+        );
+        await page.setViewport({ width: 390, height: 844 });
+        await page.waitForFunction(
+          () => !document.body.classList.contains("desktop-layout"),
+          { timeout: 10000 }
+        );
         // The import sheet replaced the account sheet, so reopen it to unlink.
         await h.click(page, "#user-chip");
         await page.waitForSelector("#user-sheet:not([hidden])", {

@@ -36,7 +36,7 @@ async function openPage(browser, url, viewport, adsConfig) {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
   if (viewport && viewport.width >= 1024) {
     await page.waitForFunction(
-      () => document.body.classList.contains("pane-layout"),
+      () => document.body.classList.contains("desktop-layout"),
       { timeout: 10000 }
     );
   }
@@ -112,7 +112,7 @@ module.exports = [
           timeout: 30000,
         });
         await page.waitForFunction(
-          () => document.body.classList.contains("pane-layout"),
+          () => document.body.classList.contains("desktop-layout"),
           { timeout: 10000 }
         );
         await h.waitForAppReady(page);

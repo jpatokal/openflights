@@ -223,6 +223,10 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
   margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
 .app-header__filters[hidden] {
   display: none;
@@ -236,6 +240,12 @@ body {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+.field.field--inline .field__label {
+  flex: 0 0 56px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 .field.field--inline .select {
   flex: 1 1 auto;
@@ -517,12 +527,7 @@ body {
 #view-flights .flights-toolbar {
   margin-top: 14px;
 }
-body.pane-layout #flights-body {
-  padding-top: 0;
-}
-body.pane-layout #view-flights .flights-toolbar {
-  margin-top: 20px;
-}
+
 .search {
   flex: 1 1 auto;
   min-width: 0;
@@ -1644,146 +1649,385 @@ body.pane-layout #view-flights .flights-toolbar {
   }
 }
 
-/* ---------- Stacked panes (large screens) ---------- */
-.pane-bar {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 4px 10px 4px 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+/* ---------- Desktop layout (header becomes the right sidebar) ---------- */
+#desktop-lower {
+  display: contents;
 }
-.pane-bar__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-.pane-bar[data-action="expand"],
-.pane-bar[data-action="collapse"] {
-  cursor: pointer;
-}
-.pane-bar__actions {
-  display: flex;
-  gap: 2px;
-}
-.pane-bar__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.pane-bar__icon:hover {
-  background: var(--bg);
-  color: var(--text);
-}
-.pane-bar__icon[disabled] {
-  opacity: 0.35;
-  cursor: default;
-}
-.pane-bar__glyph {
+.desktop-lower-bar {
   display: none;
 }
-.pane-bar__size[data-state="split"] [data-glyph="split"],
-.pane-bar__size[data-state="maximize"] [data-glyph="maximize"],
-.pane-bar__size[data-state="restore"] [data-glyph="restore"] {
-  display: block;
+.sidebar-section--desktop {
+  display: none;
 }
 
 @media (min-width: 1024px) and (min-height: 700px) {
-  /* The tab bar is replaced by the three stacked panes. */
-  body.pane-layout .tabbar {
+  body.desktop-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main sidebar"
+      "ads sidebar";
+    height: 100vh;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  body.desktop-layout .tabbar {
     display: none;
   }
-  body.pane-layout .app-main {
-    padding-bottom: 0;
-  }
 
-  /* All three panes render; a closed pane keeps only its bar. */
-  body.pane-layout .view {
+  /* The header is repurposed as the fixed right-hand sidebar; no top bar. */
+  body.desktop-layout .app-header {
+    grid-area: sidebar;
+    position: static;
+    width: auto;
+    max-width: none;
+    height: 100vh;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+    border-right: 0;
+    border-bottom: 0;
+    padding: 14px 14px 20px;
     display: flex;
     flex-direction: column;
+    gap: 14px;
+    z-index: auto;
+  }
+  /* Let the sidebar children reorder without touching the mobile header. */
+  body.desktop-layout .app-header__row {
+    display: contents;
+  }
+  body.desktop-layout .app-header__leading {
+    order: 1;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  /* The account slot stays at the top: login form when signed out, the user
+     chip as the account button when signed in. */
+  body.desktop-layout #sidebar-account {
+    order: 2;
+    padding-top: 0;
+    border-top: 0;
+  }
+  body.desktop-layout #user-chip {
+    order: 2;
+  }
+  body.desktop-layout #sidebar-summary {
+    order: 3;
+  }
+  /* The remaining controls follow in a single column. */
+  body.desktop-layout .app-header__actions {
+    display: contents;
+  }
+  body.desktop-layout #filter-panel {
+    order: 5;
+  }
+  body.desktop-layout #sidebar-controls {
+    order: 6;
+    padding-top: 0;
+    border-top: 0;
+  }
+  body.desktop-layout .brand__img {
+    height: 30px;
+  }
+  body.desktop-layout #filter-toggle,
+  body.desktop-layout #user-chip {
+    width: 100%;
+    max-width: none;
+    justify-content: center;
+  }
+  body.desktop-layout #filter-toggle {
+    order: 4;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 12px;
+  }
+  body.desktop-layout #filter-toggle:hover {
+    background: var(--surface-2);
+  }
+  /* No active highlight on the desktop Filter button. */
+  body.desktop-layout #filter-toggle.is-active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+  }
+  /* Signed-out desktop shows the inline login form; the Login chip is redundant. */
+  body.desktop-layout.is-desktop-signed-out #user-chip {
+    display: none;
+  }
+  /* The login form only makes sense while signed out. */
+  body.desktop-layout:not(.is-desktop-signed-out) #sidebar-account {
+    display: none;
+  }
+  /* Filters live in the sidebar behind the Filter button. */
+  body.desktop-layout .app-header__filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 0;
+  }
+  body.desktop-layout .app-header__filters[hidden] {
+    display: none;
+  }
+  body.desktop-layout .clear-filters {
+    grid-column: auto;
+    align-self: stretch;
+    white-space: normal;
+  }
+  body.desktop-layout .sidebar-section--desktop {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  body.desktop-layout .sidebar-section--desktop .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  /* Hidden controls (e.g. Add/Import while signed out) must stay hidden. */
+  body.desktop-layout .sidebar-section--desktop [hidden] {
+    display: none;
+  }
+  body.desktop-layout .view-icon {
+    flex: 0 0 auto;
+  }
+  body.desktop-layout #sidebar-login-slot .sheet__section {
+    border-top: 0;
+    padding: 0;
+    gap: 10px;
+  }
+  body.desktop-layout #sidebar-login-slot #login-form h3 {
+    display: none;
+  }
+  body.desktop-layout .sidebar-account-status {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  body.desktop-layout .sidebar-signup {
+    margin: 0;
+  }
+  /* Log in is the primary action; Sign up is an equal-sized plain button. */
+  body.desktop-layout #sidebar-login-slot #login-form button[type="submit"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-ink);
+  }
+  body.desktop-layout
+    #sidebar-login-slot
+    #login-form
+    button[type="submit"]:hover {
+    background: #565781;
+    border-color: #565781;
+  }
+  body.desktop-layout .sidebar-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.desktop-layout .sidebar-summary__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  body.desktop-layout .sidebar-summary__row strong {
+    color: var(--text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  body.desktop-layout .sidebar-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Left workspace: map always visible, lower pane above the ad row. */
+  body.desktop-layout .app-main {
+    grid-area: main;
+    max-width: none;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  body.desktop-layout #view-map {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 220px;
+    padding: 0;
+    overflow: hidden;
+  }
+  body.desktop-layout #view-map .map {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+  body.desktop-layout #desktop-lower {
+    display: none;
+    flex-direction: column;
+    flex: 0 0 42%;
+    min-height: 200px;
+    max-height: 55vh;
+    border-top: 1px solid var(--border);
+    min-width: 0;
+  }
+  body.desktop-layout #desktop-lower.is-open {
+    display: flex;
+  }
+  body.desktop-layout .desktop-lower-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 4px 8px 4px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  body.desktop-layout .desktop-lower-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  body.desktop-layout .desktop-lower-tab {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  body.desktop-layout .desktop-lower-tab:hover {
+    background: var(--bg);
+    color: var(--text);
+  }
+  body.desktop-layout .desktop-lower-tab.is-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-ink);
+  }
+  body.desktop-layout .desktop-lower-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  body.desktop-layout .desktop-lower-bar .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+  body.desktop-layout .desktop-lower-expand__icon--restore {
+    display: none;
+  }
+  body.desktop-layout
+    .desktop-lower-expand[aria-pressed="true"]
+    .desktop-lower-expand__icon--expand {
+    display: none;
+  }
+  body.desktop-layout
+    .desktop-lower-expand[aria-pressed="true"]
+    .desktop-lower-expand__icon--restore {
+    display: block;
+  }
+  /* Expanded: the lower pane fills the workspace and the map is hidden. */
+  body.desktop-layout.desktop-lower-expanded #view-map {
+    display: none;
+  }
+  body.desktop-layout.desktop-lower-expanded #desktop-lower {
+    flex: 1 1 auto;
+    max-height: none;
+    border-top: 0;
+  }
+  body.desktop-layout #desktop-lower .view {
+    display: none;
+    flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
     padding: 0;
   }
-  body.pane-layout #view-map {
-    order: 1;
-    border-bottom: 1px solid var(--border);
-  }
-  body.pane-layout #view-flights {
-    order: 2;
-  }
-  body.pane-layout #view-overview {
-    order: 3;
-  }
-  body.pane-layout .view.is-open {
-    flex: 1 1 0;
-  }
-  body.pane-layout .view.is-closed {
-    flex: 0 0 auto;
-  }
-  body.pane-layout .view.is-closed > .view__scroll-body,
-  body.pane-layout #view-map.is-closed > .map {
-    display: none;
-  }
-  body.pane-layout .pane-bar {
+  body.desktop-layout #desktop-lower .view.is-active {
     display: flex;
+    flex-direction: column;
   }
-  body.pane-layout #view-map .map {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 0;
-  }
-
-  /* Pane bodies scroll internally so their bars stay pinned. */
-  body.pane-layout .view__scroll-body {
+  /* Pane bodies scroll internally so the shared tab bar stays pinned. */
+  body.desktop-layout #desktop-lower .view__scroll-body {
     display: block;
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding: 20px 20px 24px;
+    padding: 12px 16px 16px;
   }
-
-  /* Overview keeps its card grid inside the pane body. */
-  body.pane-layout #view-overview.is-open .view__scroll-body {
+  body.desktop-layout #desktop-lower #view-overview .view__scroll-body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start;
     gap: 14px;
   }
-  body.pane-layout #view-overview.is-open .view__scroll-body > * {
-    margin-bottom: 0;
+  /* The sidebar already shows Segments/Distance/Time on desktop. */
+  body.desktop-layout #view-overview .overview-summary {
+    display: none;
   }
-  body.pane-layout
-    #view-overview.is-open
-    .view__scroll-body
-    > .card:first-child,
-  body.pane-layout #view-overview.is-open .view__scroll-body > .error-card,
-  body.pane-layout #view-overview.is-open .view__scroll-body > .empty {
+  body.desktop-layout #view-overview .view__scroll-body > .card:first-child,
+  body.desktop-layout #view-overview .view__scroll-body > .error-card,
+  body.desktop-layout #view-overview .view__scroll-body > .empty {
     grid-column: 1 / -1;
   }
-
-  /* Without the tab bar, the floating controls sit on the viewport bottom. */
-  body.pane-layout .fab,
-  body.pane-layout .toast {
+  body.desktop-layout #view-overview .view__scroll-body > * {
+    margin-bottom: 0;
+  }
+  body.desktop-layout #view-flights .flights-toolbar {
+    margin-top: 0;
+  }
+  body.desktop-layout .toast,
+  body.desktop-layout.has-ad-banner .toast {
     bottom: calc(18px + var(--safe-bottom));
   }
 
-  /* The airport chooser is a popover anchored to the cluster on large screens. */
-  body.pane-layout #chooser-backdrop {
+  /* Ads pane below the left workspace; hidden for Gold/Platinum by ads.js. */
+  body.desktop-layout .ad-banner {
+    grid-area: ads;
+    margin-bottom: 0;
+    min-height: 90px;
+    padding: 6px 16px 10px;
+    border-top: 1px solid var(--border);
+  }
+  body.desktop-layout .ad-banner .adsbygoogle {
+    display: block;
+    width: 100%;
+  }
+
+  /* Keep the airport chooser anchored to the cluster. */
+  body.desktop-layout #chooser-backdrop {
     display: none;
   }
-  body.pane-layout #airport-chooser {
+  body.desktop-layout #airport-chooser {
     position: static;
     left: auto;
     right: auto;
@@ -1797,16 +2041,10 @@ body.pane-layout #view-flights .flights-toolbar {
     overflow: hidden;
     animation: none;
   }
-  body.pane-layout #airport-chooser .sheet__body {
+  body.desktop-layout #airport-chooser .sheet__body {
     max-height: min(360px, 50vh);
     overflow-y: auto;
     padding-bottom: 12px;
-  }
-}
-
-@media (min-width: 1180px) {
-  body.pane-layout #view-overview.is-open .view__scroll-body {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1966,7 +2204,7 @@ body.pane-layout #view-flights .flights-toolbar {
   max-width: 100%;
   overflow: hidden;
 }
-body.pane-layout .ad-banner .adsbygoogle {
+body.desktop-layout .ad-banner .adsbygoogle {
   display: block;
   width: 100%;
 }
@@ -1979,16 +2217,16 @@ body.pane-layout .ad-banner .adsbygoogle {
   font-size: 12px;
 }
 /* With an in-flow pane, the view no longer needs to reserve the tab bar. */
-body:not(.pane-layout).has-ad-banner .view--scroll {
+body:not(.desktop-layout).has-ad-banner .view--scroll {
   padding-bottom: 24px;
 }
-body:not(.pane-layout).has-ad-banner .view--map {
+body:not(.desktop-layout).has-ad-banner .view--map {
   padding-bottom: 0;
 }
 /* Keep transient UI above the non-dismissible banner. Mobile also adds the
    fixed tab bar; the large-screen rule already excludes it. */
-body:not(.pane-layout).has-ad-banner .toast,
-body:not(.pane-layout).has-ad-banner .fab {
+body:not(.desktop-layout).has-ad-banner .toast,
+body:not(.desktop-layout).has-ad-banner .fab {
   bottom: calc(
     var(--ad-banner-h, 50px) + var(--tabbar-h) + var(--safe-bottom) + 18px
   );

@@ -399,29 +399,34 @@ module.exports = [
     },
   },
   {
-    name: "layout: adding a flight reveals the list on large screens",
+    name: "layout: adding a flight opens the lower flights pane",
     async run({ page }) {
       await page.setViewport({ width: 1280, height: 900 });
       try {
         await page.waitForFunction(
-          () => document.body.classList.contains("pane-layout"),
+          () => document.body.classList.contains("desktop-layout"),
           { timeout: 10000 }
         );
         await h.sleep(200);
 
-        await h.click(page, "#add-flight");
+        await h.click(page, "#sidebar-add-flight");
         await page.waitForSelector("#flight-editor:not([hidden])", {
           timeout: 10000,
         });
         await page.waitForFunction(
-          () =>
-            document
-              .getElementById("view-flights")
-              .classList.contains("is-open") &&
-            document.getElementById("view-map").classList.contains("is-open"),
+          () => {
+            const lower = document.getElementById("desktop-lower");
+            return (
+              lower.classList.contains("is-open") &&
+              document
+                .getElementById("view-flights")
+                .classList.contains("is-active")
+            );
+          },
           { timeout: 10000 }
         );
-        const heights = await page.evaluate(() => {
+        await h.sleep(200);
+        const geometry = await page.evaluate(() => {
           const map = document
             .getElementById("view-map")
             .getBoundingClientRect();
@@ -429,26 +434,47 @@ module.exports = [
             .getElementById("view-flights")
             .getBoundingClientRect();
           return {
-            map: Math.round(map.height),
-            flights: Math.round(flights.height),
+            mapHeight: Math.round(map.height),
+            mapBottom: Math.round(map.bottom),
+            flightsTop: Math.round(flights.top),
+            flightsHeight: Math.round(flights.height),
           };
         });
         h.assert(
-          Math.abs(heights.map - heights.flights) <= 2,
-          "the flights pane opens at half height"
+          geometry.mapHeight >= 220,
+          "the map stays visible behind the editor"
+        );
+        h.assert(
+          geometry.flightsHeight > 200,
+          "the flights pane opens in the lower pane"
+        );
+        h.assert(
+          geometry.mapBottom <= geometry.flightsTop + 2,
+          "the flights pane sits below the map"
         );
 
         await h.click(page, "#editor-cancel");
         await page.waitForFunction(
           () => document.getElementById("flight-editor").hidden
         );
+        await h.click(page, "#desktop-lower-close");
+        await page.waitForFunction(
+          () =>
+            !document
+              .getElementById("desktop-lower")
+              .classList.contains("is-open")
+        );
       } finally {
         await page.setViewport({ width: 390, height: 844 });
+        await page.waitForFunction(
+          () => !document.body.classList.contains("desktop-layout"),
+          { timeout: 10000 }
+        );
       }
     },
   },
   {
-    name: "layout: the add button follows the open panes",
+    name: "layout: desktop sidebar replaces the add button",
     async run({ page }) {
       await page.setViewport({ width: 1280, height: 900 });
       try {
@@ -456,87 +482,109 @@ module.exports = [
         await page.reload({ waitUntil: "domcontentloaded" });
         await h.waitForAppReady(page);
         await page.waitForFunction(
-          () =>
-            document.body.classList.contains("pane-layout") &&
-            document.getElementById("view-map").classList.contains("is-open"),
+          () => document.body.classList.contains("desktop-layout"),
           { timeout: 20000 }
         );
         await h.sleep(250);
 
-        h.assert(
-          !(await page.$eval("#add-flight", (el) => el.hidden)),
-          "the add button is visible"
-        );
-
-        // Flights open: the button belongs to the flights pane corner.
-        await h.click(page, '[data-pane-size="flights"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-flights").classList.contains("is-open")
-        );
-        await h.sleep(250);
-        const withFlights = await page.evaluate(() => {
-          const el = document
-            .getElementById("add-flight")
-            .getBoundingClientRect();
-          const pane = document
-            .getElementById("view-flights")
-            .getBoundingClientRect();
+        const controls = await page.evaluate(() => {
+          const box = (id) => {
+            const el = document.getElementById(id);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return {
+              top: Math.round(r.top),
+              bottom: Math.round(r.bottom),
+              hidden: el.hidden === true,
+              display: getComputedStyle(el).display,
+              bg: getComputedStyle(el).backgroundColor,
+              primary: el.classList.contains("btn--primary"),
+            };
+          };
           return {
-            elRight: Math.round(el.right),
-            elBottom: Math.round(el.bottom),
-            paneRight: Math.round(pane.right),
-            paneBottom: Math.round(pane.bottom),
+            fabHidden: document.getElementById("add-flight").hidden,
+            addFlight: box("sidebar-add-flight"),
+            importBtn: box("sidebar-import"),
+            flightsBtn: box("sidebar-flights-btn"),
+            overviewBtn: box("sidebar-overview-btn"),
+            filterToggle: box("filter-toggle"),
+            userChip: box("user-chip"),
+            summary: box("sidebar-summary"),
+            accountButton: document.getElementById("sidebar-account-btn"),
+            logoutButton: document.getElementById("sidebar-logout-btn"),
+            accountSection: getComputedStyle(
+              document.getElementById("sidebar-account")
+            ).display,
           };
         });
+        h.assert(controls.fabHidden, "the add FAB is hidden on desktop");
         h.assert(
-          Math.abs(withFlights.paneRight - withFlights.elRight) < 40 &&
-            Math.abs(withFlights.paneBottom - withFlights.elBottom) < 50,
-          "the add button sits in the flights pane corner"
+          !controls.addFlight.hidden && controls.addFlight.display !== "none",
+          "Add flight is shown when logged in"
+        );
+        h.assert(
+          !controls.importBtn.hidden && controls.importBtn.display !== "none",
+          "Import flights is shown when logged in"
+        );
+        h.assert(!controls.flightsBtn.hidden, "List flights is in the sidebar");
+        h.assert(!controls.overviewBtn.hidden, "Overview is in the sidebar");
+        h.assert(!controls.addFlight.primary, "Add flight is not highlighted");
+        h.assert(
+          controls.addFlight.bg === controls.flightsBtn.bg,
+          "Add flight matches the other plain sidebar controls"
+        );
+        h.assert(
+          controls.userChip.top < controls.summary.top &&
+            controls.summary.top < controls.filterToggle.top &&
+            controls.filterToggle.top < controls.overviewBtn.top &&
+            controls.overviewBtn.top < controls.flightsBtn.top &&
+            controls.flightsBtn.top < controls.addFlight.top &&
+            controls.addFlight.top < controls.importBtn.top,
+          "order is account, divider, stats, Filter, Overview, List flights, Add flight, Import flights"
+        );
+        h.assertEqual(
+          controls.accountButton,
+          null,
+          "there is no separate Account button when signed in"
+        );
+        h.assertEqual(
+          controls.logoutButton,
+          null,
+          "there is no Log out button when signed in"
+        );
+        h.assertEqual(
+          controls.accountSection,
+          "none",
+          "the inline login section is hidden when signed in"
+        );
+        h.assert(
+          controls.userChip.display !== "none",
+          "the signed-in user chip is shown in the sidebar"
         );
 
-        // Flights closed: the map pane corner.
-        await h.click(page, '[data-pane-hide="flights"]');
+        // Opening flights does not bring a FAB back.
+        await h.click(page, "#sidebar-flights-btn");
         await page.waitForFunction(() =>
-          document
-            .getElementById("view-flights")
-            .classList.contains("is-closed")
-        );
-        await h.sleep(250);
-        const withMap = await page.evaluate(() => {
-          const el = document
-            .getElementById("add-flight")
-            .getBoundingClientRect();
-          const pane = document
-            .getElementById("view-map")
-            .getBoundingClientRect();
-          return {
-            elRight: Math.round(el.right),
-            elBottom: Math.round(el.bottom),
-            paneRight: Math.round(pane.right),
-            paneBottom: Math.round(pane.bottom),
-          };
-        });
-        h.assert(
-          Math.abs(withMap.paneRight - withMap.elRight) < 40 &&
-            Math.abs(withMap.paneBottom - withMap.elBottom) < 60,
-          "the add button sits in the map pane corner"
-        );
-
-        // Only the overview open: the button is hidden.
-        await h.click(page, '[data-pane-size="overview"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-overview").classList.contains("is-open")
-        );
-        await h.click(page, '[data-pane-hide="map"]');
-        await page.waitForFunction(() =>
-          document.getElementById("view-map").classList.contains("is-closed")
+          document.getElementById("desktop-lower").classList.contains("is-open")
         );
         h.assert(
           await page.$eval("#add-flight", (el) => el.hidden),
-          "the add button is hidden when only the overview is open"
+          "the add FAB stays hidden with the lower pane open"
+        );
+
+        await h.click(page, "#desktop-lower-close");
+        await page.waitForFunction(
+          () =>
+            !document
+              .getElementById("desktop-lower")
+              .classList.contains("is-open")
         );
       } finally {
         await page.setViewport({ width: 390, height: 844 });
+        await page.waitForFunction(
+          () => !document.body.classList.contains("desktop-layout"),
+          { timeout: 10000 }
+        );
       }
     },
   },

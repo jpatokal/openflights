@@ -123,10 +123,9 @@
     modeFilter: "0",
     class: "0",
     currentView: "overview",
-    // Large-screen pane layout: which panes are open, and any maximised one.
-    panes: { map: true, flights: false, overview: false },
-    paneMaximized: null,
-    paneSnapshot: null,
+    // Desktop layout: the optional lower pane ("flights" | "overview" | null).
+    desktopLower: null,
+    desktopLowerExpanded: false,
     flightsQuery: "",
     flightSortKey: "date",
     flightSortDir: "desc",
@@ -154,6 +153,7 @@
       linked: false,
       needsRelink: false,
       checking: false,
+      statusPromise: null,
       lastChecked: 0,
       past: false,
       page: 1,
@@ -190,9 +190,9 @@
     },
   };
 
-  // Large screens show the map and flight list together; keep this breakpoint
-  // in sync with the split rules in app.css.
-  const splitQuery = window.matchMedia(
+  // Desktop layout breakpoint; keep in sync with the desktop rules in app.css
+  // and the large-screen query in ads.js.
+  const desktopQuery = window.matchMedia(
     "(min-width: 1024px) and (min-height: 700px)"
   );
 
@@ -210,16 +210,24 @@
       flights: document.getElementById("view-flights"),
       overview: document.getElementById("view-overview"),
     },
-    paneSizes: {
-      map: document.querySelector('[data-pane-size="map"]'),
-      flights: document.querySelector('[data-pane-size="flights"]'),
-      overview: document.querySelector('[data-pane-size="overview"]'),
-    },
-    paneHides: {
-      map: document.querySelector('[data-pane-hide="map"]'),
-      flights: document.querySelector('[data-pane-hide="flights"]'),
-      overview: document.querySelector('[data-pane-hide="overview"]'),
-    },
+    desktopLower: document.getElementById("desktop-lower"),
+    desktopLowerClose: document.getElementById("desktop-lower-close"),
+    desktopLowerExpand: document.getElementById("desktop-lower-expand"),
+    desktopLowerTabs: document.querySelectorAll(
+      "#desktop-lower-bar [data-lower]"
+    ),
+    sidebarAccountStatus: document.getElementById("sidebar-account-status"),
+    sidebarLoginSlot: document.getElementById("sidebar-login-slot"),
+    sheetLoginSlot: document.getElementById("sheet-login-slot"),
+    sidebarSignup: document.getElementById("sidebar-signup"),
+    sidebarSegments: document.getElementById("sidebar-segments"),
+    sidebarDistance: document.getElementById("sidebar-distance"),
+    sidebarDistanceLabel: document.getElementById("sidebar-distance-label"),
+    sidebarTime: document.getElementById("sidebar-time"),
+    sidebarOverviewBtn: document.getElementById("sidebar-overview-btn"),
+    sidebarAddFlight: document.getElementById("sidebar-add-flight"),
+    sidebarFlightsBtn: document.getElementById("sidebar-flights-btn"),
+    sidebarImport: document.getElementById("sidebar-import"),
     flightList: document.getElementById("flight-list"),
     flightCount: document.getElementById("flight-count"),
     flightSearch: document.getElementById("flight-search"),
@@ -581,6 +589,7 @@
     const classValid = renderClassSelect();
     updateFilterToggle();
     renderOverview();
+    renderSidebarSummary();
     renderFlightList();
     if (state.mapInitialized) drawMap();
 
@@ -810,19 +819,11 @@
     return Math.abs(value).toFixed(1) + "°" + dir;
   }
 
-  function renderOverview() {
-    const view = els.overviewBody;
-    view.textContent = "";
-
+  function summaryStats() {
     const mapStats = state.data.mapStats;
-    if (!mapStats) {
-      view.appendChild(el("div", { class: "empty", text: "Loading…" }));
-      return;
-    }
-
+    if (!mapStats) return null;
     const stats = state.data.stats;
     const unit = unitSuffix();
-
     const segments = parseInt(mapStats.segments, 10) || 0;
 
     let distanceValue;
@@ -838,10 +839,54 @@
       distanceValue = "0";
       distanceLabel = unit;
     }
-    const durationMin = mapStats.durationMin || 0;
+
+    return {
+      segments: segments,
+      distanceValue: distanceValue,
+      distanceLabel: distanceLabel,
+      durationMin: mapStats.durationMin || 0,
+      unit: unit,
+    };
+  }
+
+  function renderSidebarSummary() {
+    if (!els.sidebarSegments) return;
+    const summary = summaryStats();
+    if (!summary) {
+      els.sidebarSegments.textContent = "—";
+      els.sidebarDistance.textContent = "—";
+      els.sidebarDistanceLabel.textContent = "Distance";
+      els.sidebarTime.textContent = "—";
+      return;
+    }
+    els.sidebarSegments.textContent = formatNumber(summary.segments);
+    els.sidebarDistance.textContent = summary.distanceValue;
+    els.sidebarDistanceLabel.textContent =
+      summary.distanceLabel === "Total"
+        ? "Distance"
+        : "Distance (" + summary.distanceLabel + ")";
+    els.sidebarTime.textContent = formatDurationMin(summary.durationMin);
+  }
+
+  function renderOverview() {
+    const view = els.overviewBody;
+    view.textContent = "";
+
+    const summary = summaryStats();
+    if (!summary) {
+      view.appendChild(el("div", { class: "empty", text: "Loading…" }));
+      return;
+    }
+
+    const stats = state.data.stats;
+    const unit = summary.unit;
+    const segments = summary.segments;
+    const distanceValue = summary.distanceValue;
+    const distanceLabel = summary.distanceLabel;
+    const durationMin = summary.durationMin;
 
     view.appendChild(
-      el("section", { class: "card" }, [
+      el("section", { class: "card overview-summary" }, [
         el("div", { class: "hero" }, [
           heroItem(String(segments), "Segments"),
           heroItem(distanceValue, distanceLabel),
@@ -2037,7 +2082,7 @@
       formatNumber(members.length) + " airports in this area";
     els.chooserZoom.hidden = members.length <= 8;
 
-    if (splitAvailable()) {
+    if (desktopAvailable()) {
       // Anchor the chooser to the cluster instead of using a bottom sheet.
       placeChooserOverlay(clusterFeature);
       els.chooserBackdrop.hidden = true;
@@ -2119,7 +2164,7 @@
     // Show the airport's flights, not whatever search was previously typed.
     state.flightsQuery = "";
     els.flightSearch.value = "";
-    const scroller = splitAvailable() ? els.flightsBody : els.flights;
+    const scroller = desktopAvailable() ? els.flightsBody : els.flights;
     scroller.scrollTop = 0;
     renderFlightList();
   }
@@ -2302,8 +2347,8 @@
         })
       : null;
 
-    // Adding a flight reveals the list (at half height) behind the sheet.
-    if (!f && splitAvailable()) revealFlightsAtHalf();
+    // Adding a flight opens the flight list in the lower pane behind the sheet.
+    if (!f && desktopAvailable()) openLowerPane("flights");
 
     state.editor.fid = f ? String(f.fid) : null;
     state.editor.srcApid = f ? f.srcApid : "";
@@ -2656,20 +2701,8 @@
   // --------------------------------------------------------------------------
   // Navigation
   // --------------------------------------------------------------------------
-  const PANE_NAMES = ["map", "flights", "overview"];
-
-  function splitAvailable() {
-    return splitQuery.matches;
-  }
-
-  function isPaneName(name) {
-    return PANE_NAMES.indexOf(name) !== -1;
-  }
-
-  function openPaneCount() {
-    return PANE_NAMES.filter(function (pane) {
-      return state.panes[pane];
-    }).length;
+  function desktopAvailable() {
+    return desktopQuery.matches;
   }
 
   function ensureMapReady() {
@@ -2681,215 +2714,88 @@
     return true;
   }
 
-  // Open a pane, keeping at most two visible. The map outranks flights, which
-  // outranks overview, so the least important pane makes way.
-  function openPane(pane) {
-    if (state.panes[pane]) return;
-    state.panes[pane] = true;
-    state.paneMaximized = null;
-    state.paneSnapshot = null;
-    if (openPaneCount() > 2) {
-      const drop = ["overview", "flights", "map"].find(function (candidate) {
-        return candidate !== pane && state.panes[candidate];
-      });
-      if (drop) state.panes[drop] = false;
+  function relocateLoginForm(desktop) {
+    const target = desktop ? els.sidebarLoginSlot : els.sheetLoginSlot;
+    if (target && els.loginForm && els.loginForm.parentElement !== target) {
+      target.appendChild(els.loginForm);
     }
   }
 
-  function closePane(pane) {
-    if (!state.panes[pane] || openPaneCount() === 1) return;
-    state.panes[pane] = false;
-    if (state.paneMaximized === pane) {
-      state.paneMaximized = null;
-      state.paneSnapshot = null;
-    }
-  }
+  function renderDesktop() {
+    const desktop = desktopAvailable();
+    document.body.classList.toggle("desktop-layout", desktop);
+    relocateLoginForm(desktop);
+    renderSidebarAccount();
 
-  // Contextual actions (airport popup "Flights", adding a flight) show the
-  // flight list at half height rather than taking over the screen.
-  function revealFlightsAtHalf() {
-    state.paneMaximized = null;
-    state.paneSnapshot = null;
-    if (!state.panes.flights) {
-      state.panes.flights = true;
-      if (openPaneCount() > 2) {
-        state.panes[state.panes.overview ? "overview" : "map"] = false;
-      }
-    }
-    if (openPaneCount() === 1) state.panes.map = true;
-    state.currentView = "flights";
-    applyPaneLayout();
-  }
-
-  // Size button: closed opens at half, half maximises, full restores.
-  function cyclePaneSize(pane) {
-    if (!splitAvailable()) return;
-    if (!state.panes[pane]) {
-      openPane(pane);
-    } else if (state.paneMaximized === pane) {
-      maximizePane(pane);
-      return;
-    } else if (openPaneCount() === 2) {
-      maximizePane(pane);
-      return;
-    } else {
-      // A sole open pane already fills the height.
-      return;
-    }
-    state.currentView = pane;
-    applyPaneLayout();
-  }
-
-  // Hide button: only one of two open panes can be hidden.
-  function hidePane(pane) {
-    if (!splitAvailable()) return;
-    if (!state.panes[pane] || openPaneCount() !== 2) return;
-    closePane(pane);
-    state.currentView = pane;
-    applyPaneLayout();
-  }
-
-  // Clicking the bar itself toggles it: a collapsed pane opens at half, a
-  // half-height pane hides. Other states have no bar action.
-  function paneBarAction(pane) {
-    if (!splitAvailable()) return "";
-    if (!state.panes[pane]) return "expand";
-    if (state.paneMaximized !== pane && openPaneCount() === 2) {
-      return "collapse";
-    }
-    return "";
-  }
-
-  // Full screen keeps the other panes' bars visible so they remain reachable.
-  function maximizePane(pane) {
-    if (!splitAvailable()) return;
-    if (state.paneMaximized === pane) {
-      state.panes = state.paneSnapshot || {
-        map: true,
-        flights: false,
-        overview: false,
-      };
-      state.paneMaximized = null;
-      state.paneSnapshot = null;
-    } else {
-      state.paneSnapshot = {
-        map: state.panes.map,
-        flights: state.panes.flights,
-        overview: state.panes.overview,
-      };
-      state.panes = { map: false, flights: false, overview: false };
-      state.panes[pane] = true;
-      state.paneMaximized = pane;
-    }
-    state.currentView = pane;
-    applyPaneLayout();
-  }
-
-  function renderPanes() {
-    const large = splitAvailable();
-    document.body.classList.toggle("pane-layout", large);
-
-    if (!large) {
-      PANE_NAMES.forEach(function (pane) {
-        els.paneViews[pane].classList.remove("is-open", "is-closed");
-      });
+    if (!desktop) {
+      els.desktopLower.classList.remove("is-open");
+      document.body.classList.remove("desktop-lower-expanded");
       return;
     }
 
-    const openCount = openPaneCount();
-    PANE_NAMES.forEach(function (pane) {
-      const view = els.paneViews[pane];
-      const open = state.panes[pane];
-      const maximized = state.paneMaximized === pane;
+    const lower = state.desktopLower;
+    const expanded = !!lower && state.desktopLowerExpanded;
+    els.desktopLower.classList.toggle("is-open", !!lower);
+    document.body.classList.toggle("desktop-lower-expanded", expanded);
+    els.desktopLowerExpand.setAttribute(
+      "aria-pressed",
+      expanded ? "true" : "false"
+    );
+    const expandLabel = expanded ? "Restore the map" : "Expand lower pane";
+    els.desktopLowerExpand.setAttribute("aria-label", expandLabel);
+    els.desktopLowerExpand.setAttribute("title", expandLabel);
+    els.paneViews.flights.classList.toggle("is-active", lower === "flights");
+    els.paneViews.overview.classList.toggle("is-active", lower === "overview");
+    els.desktopLowerTabs.forEach(function (tab) {
+      const active = tab.dataset.lower === lower;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
 
-      view.classList.remove("is-active");
-      view.classList.toggle("is-open", open);
-      view.classList.toggle("is-closed", !open);
-
-      const bar = view.querySelector(".pane-bar");
-      const action = paneBarAction(pane);
-      if (bar) {
-        if (action) bar.dataset.action = action;
-        else delete bar.dataset.action;
-      }
-
-      // Size button: closed opens at half, half maximises, full restores.
-      const size = els.paneSizes[pane];
-      let sizeState;
-      let sizeLabel;
-      if (maximized) {
-        sizeState = "restore";
-        sizeLabel = "Restore the previous pane layout";
-      } else if (!open) {
-        sizeState = "split";
-        sizeLabel = "Open the " + pane + " pane in split view";
-      } else if (openCount === 2) {
-        sizeState = "maximize";
-        sizeLabel = "Expand the " + pane + " pane to full height";
-      } else {
-        // A sole open pane already fills the height.
-        sizeState = "restore";
-        sizeLabel = "The " + pane + " pane is already full height";
-      }
-      size.dataset.state = sizeState;
-      size.disabled = sizeState === "restore" && !maximized;
-      size.setAttribute("aria-label", sizeLabel);
-      size.title = sizeLabel;
-
-      // Hide button: only one of two open panes can be hidden.
-      const hide = els.paneHides[pane];
-      const canHide = open && openCount === 2;
-      hide.disabled = !canHide;
-      hide.setAttribute(
-        "aria-label",
-        canHide
-          ? "Hide the " + pane + " pane"
-          : "The " + pane + " pane cannot be hidden"
-      );
-      hide.title = canHide
-        ? "Hide the " + pane + " pane"
-        : "The " + pane + " pane cannot be hidden";
+    const wasInitialized = state.mapInitialized;
+    if (ensureMapReady() && !wasInitialized) {
+      map.updateSize();
+      drawMap();
+    }
+    requestAnimationFrame(function () {
+      if (map) map.updateSize();
     });
   }
 
-  function applyPaneLayout() {
-    if (!splitAvailable()) return;
-    renderPanes();
-    updateFab();
-    if (state.panes.map) {
-      const wasInitialized = state.mapInitialized;
-      if (ensureMapReady() && !wasInitialized) {
-        map.updateSize();
-        drawMap();
-      }
-      requestAnimationFrame(function () {
-        if (map) map.updateSize();
-      });
-    } else {
-      closeAirportPopup(true);
-      closeAirportChooser(false);
-    }
+  function openLowerPane(view) {
+    if (!desktopAvailable()) return;
+    if (view !== "flights" && view !== "overview") return;
+    state.desktopLower = view;
+    state.currentView = view;
+    renderDesktop();
   }
 
-  function showPane(pane) {
-    if (!isPaneName(pane)) pane = "map";
-    if (pane === "flights") {
-      revealFlightsAtHalf();
-      return;
-    }
-    openPane(pane);
-    state.currentView = pane;
-    applyPaneLayout();
+  function closeLowerPane() {
+    if (!desktopAvailable()) return;
+    state.desktopLower = null;
+    state.desktopLowerExpanded = false;
+    state.currentView = "map";
+    renderDesktop();
+  }
+
+  function toggleLowerExpand() {
+    if (!desktopAvailable() || !state.desktopLower) return;
+    state.desktopLowerExpanded = !state.desktopLowerExpanded;
+    renderDesktop();
   }
 
   function showView(view) {
-    if (splitAvailable()) {
-      showPane(view);
+    if (desktopAvailable()) {
+      if (view === "flights" || view === "overview") {
+        openLowerPane(view);
+      } else {
+        closeLowerPane();
+      }
       return;
     }
 
     // Small screens keep the tabbed, single-view layout.
-    renderPanes();
+    renderDesktop();
 
     document.querySelectorAll(".view").forEach(function (v) {
       v.classList.toggle("is-active", v.id === "view-" + view);
@@ -2995,6 +2901,22 @@
     });
   }
 
+  function renderSidebarAccount() {
+    const self = state.mode === "self";
+    document.body.classList.toggle("is-desktop-signed-out", !self);
+    if (els.sidebarAccountStatus) {
+      els.sidebarAccountStatus.hidden = false;
+      els.sidebarAccountStatus.textContent = self
+        ? "Signed in as " + (state.username || "Me")
+        : "Not signed in — showing demo data.";
+    }
+    if (els.sidebarSignup) els.sidebarSignup.hidden = self;
+    [els.sidebarAddFlight, els.sidebarImport].forEach(function (btn) {
+      if (btn) btn.hidden = !self;
+    });
+    if (els.loginForm) els.loginForm.hidden = self;
+  }
+
   function renderUserChip() {
     const self = state.mode === "self";
     els.userChip.textContent = "";
@@ -3008,9 +2930,8 @@
     if (chip) els.userChip.appendChild(chip);
     els.userChip.classList.toggle("chip--self", self);
     els.userChip.classList.toggle("chip--login", !self);
+    renderSidebarAccount();
     syncAds();
-    // The banner is a flex item, so mounting it changes the pane height the
-    // FAB is anchored to. Position the FAB after the ad layout settles.
     updateFab();
     if (!els.sheet.hidden) renderSheetStatus();
   }
@@ -3020,47 +2941,22 @@
     if (typeof window.OpenFlightsAds === "undefined") return;
     window.OpenFlightsAds.setElite(state.selfElite || "");
     window.OpenFlightsAds.refresh();
+    // Mounting or removing the banner changes the workspace height.
+    requestAnimationFrame(function () {
+      if (map && state.mapInitialized) map.updateSize();
+    });
   }
 
-  // The add-flight FAB follows the open panes on large screens: flights first,
-  // then map; hidden when only the overview is open. On small screens it
-  // follows the selected tab as before.
+  // On desktop adding a flight lives in the sidebar control panel; the FAB is
+  // only for the small-screen tab layout.
   function updateFab() {
-    const large = splitAvailable();
-    const visible = large
-      ? state.panes.flights || state.panes.map
-      : state.currentView === "map" || state.currentView === "flights";
+    if (desktopAvailable()) {
+      els.addFlight.hidden = true;
+      return;
+    }
+    const visible =
+      state.currentView === "map" || state.currentView === "flights";
     els.addFlight.hidden = !(state.mode === "self" && visible);
-    if (large) positionFab();
-    else resetFabPosition();
-  }
-
-  // Anchor the fixed-position FAB to the bottom-right corner of the chosen
-  // pane. The panes themselves never scroll, so this survives list scrolling;
-  // it is recomputed on layout and window resize.
-  function positionFab() {
-    const pane = state.panes.flights
-      ? els.flights
-      : state.panes.map
-      ? els.mapView
-      : null;
-    if (!pane) return;
-    const rect = pane.getBoundingClientRect();
-    // Keep clear of the map's attribution line in the bottom-right corner.
-    const inset = pane === els.flights ? 18 : 30;
-    els.addFlight.style.right =
-      Math.max(8, Math.round(window.innerWidth - rect.right) + inset) + "px";
-    els.addFlight.style.bottom =
-      Math.max(8, Math.round(window.innerHeight - rect.bottom) + inset) + "px";
-    els.addFlight.style.left = "auto";
-    els.addFlight.style.top = "auto";
-  }
-
-  function resetFabPosition() {
-    els.addFlight.style.right = "";
-    els.addFlight.style.bottom = "";
-    els.addFlight.style.left = "";
-    els.addFlight.style.top = "";
   }
 
   function renderYearSelect() {
@@ -3174,6 +3070,25 @@
     els.sheetBackdrop.hidden = false;
   }
 
+  // The Import flights control has one deterministic entry point: wait for a
+  // pending status check, then open the TripIt listing only when the account is
+  // configured and linked. Otherwise it falls back to the account dialog.
+  async function openImportFlights() {
+    if (state.mode !== "self") {
+      openSheet();
+      return;
+    }
+    if (!state.tripit.checked) {
+      await refreshTripitStatus(false);
+    }
+    const t = state.tripit;
+    if (state.mode === "self" && t.checked && t.configured && t.linked) {
+      openTripitSheet();
+    } else {
+      openSheet();
+    }
+  }
+
   function closeSheet() {
     els.sheet.hidden = true;
     els.sheetBackdrop.hidden = true;
@@ -3231,6 +3146,7 @@
     t.linked = false;
     t.needsRelink = false;
     t.checking = false;
+    t.statusPromise = null;
     t.lastChecked = 0;
     t.past = false;
     t.page = 1;
@@ -3299,47 +3215,54 @@
     }
     const t = state.tripit;
     const now = Date.now();
-    if (t.checking) return;
+    if (t.checking) return t.statusPromise || undefined;
     if (!force && t.checked) return;
-    if (force && now - t.lastChecked < 4000) return;
+    if (force && now - t.lastChecked < 4000) {
+      return t.statusPromise || undefined;
+    }
 
     t.checking = true;
     t.lastChecked = now;
-    try {
-      const res = await fetch(API.TRIPIT_STATUS, {
-        credentials: "same-origin",
-        headers: { Accept: "application/json" },
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      t.configured = !!data.configured;
-      t.needsRelink = !!data.needs_relink;
-      t.linked = !!data.linked && !t.needsRelink;
-      t.displayName =
-        t.linked && typeof data.display_name === "string"
-          ? data.display_name.trim()
-          : "";
-      t.profilePending = t.linked && !!data.profile_pending && !t.displayName;
-      t.checked = true;
-      if (!t.linked) {
+    const run = (async function () {
+      try {
+        const res = await fetch(API.TRIPIT_STATUS, {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        t.configured = !!data.configured;
+        t.needsRelink = !!data.needs_relink;
+        t.linked = !!data.linked && !t.needsRelink;
+        t.displayName =
+          t.linked && typeof data.display_name === "string"
+            ? data.display_name.trim()
+            : "";
+        t.profilePending = t.linked && !!data.profile_pending && !t.displayName;
+        t.checked = true;
+        if (!t.linked) {
+          t.displayName = "";
+          t.profilePending = false;
+          closeTripitSheet();
+        }
+      } catch (e) {
+        t.checked = false;
+        t.configured = false;
+        t.linked = false;
+        t.needsRelink = false;
         t.displayName = "";
         t.profilePending = false;
-        closeTripitSheet();
+      } finally {
+        t.checking = false;
+        t.statusPromise = null;
+        renderTripitSection();
+        if (t.linked && !t.displayName && t.profilePending) {
+          loadTripitProfile();
+        }
       }
-    } catch (e) {
-      t.checked = false;
-      t.configured = false;
-      t.linked = false;
-      t.needsRelink = false;
-      t.displayName = "";
-      t.profilePending = false;
-    } finally {
-      t.checking = false;
-      renderTripitSection();
-      if (t.linked && !t.displayName && t.profilePending) {
-        loadTripitProfile();
-      }
-    }
+    })();
+    t.statusPromise = run;
+    return run;
   }
 
   async function loadTripitProfile() {
@@ -3926,63 +3849,60 @@
       });
     });
 
-    // Pane bars: the size button cycles split/maximised, the other hides.
-    document.querySelectorAll("[data-pane-size]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        cyclePaneSize(btn.dataset.paneSize);
+    // Shared lower-pane tab bar and close button (desktop only).
+    els.desktopLowerTabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        openLowerPane(tab.dataset.lower);
       });
     });
-    document.querySelectorAll("[data-pane-hide]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        hidePane(btn.dataset.paneHide);
-      });
-    });
+    els.desktopLowerClose.addEventListener("click", closeLowerPane);
+    els.desktopLowerExpand.addEventListener("click", toggleLowerExpand);
 
-    // Clicking a bar itself toggles its pane; its buttons keep their own actions.
-    document.querySelectorAll("[data-pane-bar]").forEach(function (bar) {
-      const pane = bar.dataset.paneBar;
-      bar.addEventListener("click", function (event) {
-        if (event.target.closest(".pane-bar__icon")) return;
-        const action = paneBarAction(pane);
-        if (action === "expand") {
-          cyclePaneSize(pane);
-        } else if (action === "collapse") {
-          hidePane(pane);
-        }
-      });
+    // Sidebar controls (desktop only).
+    els.sidebarOverviewBtn.addEventListener("click", function () {
+      openLowerPane("overview");
     });
+    els.sidebarFlightsBtn.addEventListener("click", function () {
+      openLowerPane("flights");
+    });
+    els.sidebarAddFlight.addEventListener("click", function () {
+      openFlightEditor(null);
+    });
+    els.sidebarImport.addEventListener("click", openImportFlights);
 
-    // Re-layout when the window crosses the split breakpoint.
-    function handleSplitChange() {
-      state.paneMaximized = null;
-      state.paneSnapshot = null;
+    // Re-layout when the window crosses the desktop breakpoint.
+    function handleDesktopChange() {
       closeAirportPopup(true);
       closeAirportChooser(true);
       ensureChooserInBody();
-      if (splitAvailable()) {
-        const view = isPaneName(state.currentView) ? state.currentView : "map";
-        state.panes = { map: false, flights: false, overview: false };
-        state.panes[view] = true;
-        state.currentView = view;
-        applyPaneLayout();
-      } else {
-        const open = PANE_NAMES.filter(function (pane) {
-          return state.panes[pane];
-        });
-        const chosen =
-          isPaneName(state.currentView) && state.panes[state.currentView]
+      if (desktopAvailable()) {
+        state.desktopLowerExpanded = false;
+        state.desktopLower =
+          state.currentView === "flights" || state.currentView === "overview"
             ? state.currentView
-            : open[0] || "map";
+            : null;
+        state.currentView = state.desktopLower || "map";
+        renderDesktop();
+      } else {
+        const chosen =
+          state.desktopLower === "flights" || state.desktopLower === "overview"
+            ? state.desktopLower
+            : state.currentView === "flights" ||
+              state.currentView === "overview"
+            ? state.currentView
+            : "map";
+        state.desktopLower = null;
+        state.desktopLowerExpanded = false;
         state.currentView = chosen;
         showView(chosen);
       }
       syncAds();
       updateFab();
     }
-    if (typeof splitQuery.addEventListener === "function") {
-      splitQuery.addEventListener("change", handleSplitChange);
-    } else if (typeof splitQuery.addListener === "function") {
-      splitQuery.addListener(handleSplitChange);
+    if (typeof desktopQuery.addEventListener === "function") {
+      desktopQuery.addEventListener("change", handleDesktopChange);
+    } else if (typeof desktopQuery.addListener === "function") {
+      desktopQuery.addListener(handleDesktopChange);
     }
 
     // Keep the map sized correctly when the browser is resized, a tablet is
@@ -4070,37 +3990,41 @@
       updateFilterToggle();
     });
 
+    function collapseFilters() {
+      setFilterPanelOpen(false);
+    }
+
     els.clearFilters.addEventListener("click", function () {
       state.year = "0";
       state.carrier = "0";
       state.modeFilter = "0";
       state.class = "0";
-      setFilterPanelOpen(false);
+      collapseFilters();
       updateFilterToggle();
       loadAll();
     });
 
     els.yearSelect.addEventListener("change", function () {
       state.year = els.yearSelect.value;
-      setFilterPanelOpen(false);
+      collapseFilters();
       loadAll();
     });
 
     els.carrierSelect.addEventListener("change", function () {
       state.carrier = els.carrierSelect.value;
-      setFilterPanelOpen(false);
+      collapseFilters();
       loadAll();
     });
 
     els.modeSelect.addEventListener("change", function () {
       state.modeFilter = els.modeSelect.value;
-      setFilterPanelOpen(false);
+      collapseFilters();
       loadAll();
     });
 
     els.classSelect.addEventListener("change", function () {
       state.class = els.classSelect.value;
-      setFilterPanelOpen(false);
+      collapseFilters();
       loadAll();
     });
 
