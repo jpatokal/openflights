@@ -515,6 +515,9 @@ module.exports = [
             accountSection: getComputedStyle(
               document.getElementById("sidebar-account")
             ).display,
+            demoDisclaimer: getComputedStyle(
+              document.getElementById("sidebar-account-status")
+            ).display,
           };
         });
         h.assert(controls.fabHidden, "the add FAB is hidden on desktop");
@@ -556,6 +559,11 @@ module.exports = [
           controls.accountSection,
           "none",
           "the inline login section is hidden when signed in"
+        );
+        h.assertEqual(
+          controls.demoDisclaimer,
+          "none",
+          "the demo-data disclaimer is hidden when signed in"
         );
         h.assert(
           controls.userChip.display !== "none",

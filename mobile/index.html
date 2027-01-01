@@ -106,11 +106,20 @@
         class="sidebar-section sidebar-section--desktop"
         aria-label="Login"
       >
-        <p id="sidebar-account-status" class="sidebar-account-status" hidden></p>
-        <div id="sidebar-login-slot"></div>
-        <p id="sidebar-signup" class="sidebar-signup">
-          <a class="btn btn--white" href="/html/settings?new=yes">Sign up</a>
-        </p>
+        <div class="sidebar-account-actions">
+          <button
+            id="sidebar-login-btn"
+            class="btn btn--primary"
+            type="button"
+          >
+            Log in
+          </button>
+          <a
+            id="sidebar-signup"
+            class="btn btn--white sidebar-signup"
+            href="/html/settings?new=yes"
+          >Sign up</a>
+        </div>
       </section>
 
       <section
@@ -118,6 +127,7 @@
         class="sidebar-section sidebar-section--desktop"
         aria-label="Summary"
       >
+        <p id="sidebar-account-status" class="sidebar-account-status" hidden></p>
         <div class="sidebar-summary">
           <div class="sidebar-summary__row">
             <span>Segments</span>

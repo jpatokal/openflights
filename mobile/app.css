@@ -1664,10 +1664,11 @@ body {
   body.desktop-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "main sidebar"
-      "ads sidebar";
+      "map sidebar"
+      "lower lower"
+      "ads ads";
     height: 100vh;
     align-items: stretch;
     overflow: hidden;
@@ -1676,13 +1677,15 @@ body {
     display: none;
   }
 
-  /* The header is repurposed as the fixed right-hand sidebar; no top bar. */
+  /* The header is repurposed as the right-hand sidebar, matching the map
+     pane's height; lower and ad panes run full width beneath it. */
   body.desktop-layout .app-header {
     grid-area: sidebar;
     position: static;
     width: auto;
     max-width: none;
-    height: 100vh;
+    height: auto;
+    min-height: 0;
     overflow-y: auto;
     border-left: 1px solid var(--border);
     border-right: 0;
@@ -1755,7 +1758,7 @@ body {
     border-color: var(--border);
     color: var(--text);
   }
-  /* Signed-out desktop shows the inline login form; the Login chip is redundant. */
+  /* Signed-out desktop uses the sidebar buttons; the top-bar chip is redundant. */
   body.desktop-layout.is-desktop-signed-out #user-chip {
     display: none;
   }
@@ -1801,13 +1804,14 @@ body {
   body.desktop-layout .view-icon {
     flex: 0 0 auto;
   }
-  body.desktop-layout #sidebar-login-slot .sheet__section {
-    border-top: 0;
-    padding: 0;
-    gap: 10px;
+  body.desktop-layout .sidebar-account-actions {
+    display: flex;
+    gap: 8px;
   }
-  body.desktop-layout #sidebar-login-slot #login-form h3 {
-    display: none;
+  body.desktop-layout .sidebar-account-actions .btn {
+    flex: 1 1 0;
+    width: auto;
+    padding: 8px 10px;
   }
   body.desktop-layout .sidebar-account-status {
     margin: 0;
@@ -1816,19 +1820,6 @@ body {
   }
   body.desktop-layout .sidebar-signup {
     margin: 0;
-  }
-  /* Log in is the primary action; Sign up is an equal-sized plain button. */
-  body.desktop-layout #sidebar-login-slot #login-form button[type="submit"] {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-ink);
-  }
-  body.desktop-layout
-    #sidebar-login-slot
-    #login-form
-    button[type="submit"]:hover {
-    background: #565781;
-    border-color: #565781;
   }
   body.desktop-layout .sidebar-summary {
     display: flex;
@@ -1854,21 +1845,16 @@ body {
     gap: 8px;
   }
 
-  /* Left workspace: map always visible, lower pane above the ad row. */
+  /* The map shares the top row with the sidebar; the lower pane spans the
+     full screen width beneath both. */
   body.desktop-layout .app-main {
-    grid-area: main;
-    max-width: none;
-    width: auto;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
+    display: contents;
   }
   body.desktop-layout #view-map {
+    grid-area: map;
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
+    min-width: 0;
     min-height: 220px;
     padding: 0;
     overflow: hidden;
@@ -1879,13 +1865,13 @@ body {
     min-height: 0;
   }
   body.desktop-layout #desktop-lower {
+    grid-area: lower;
     display: none;
     flex-direction: column;
-    flex: 0 0 42%;
-    min-height: 200px;
-    max-height: 55vh;
-    border-top: 1px solid var(--border);
+    /* Leave the map about half the viewport, even when an ad row is shown. */
+    height: clamp(200px, calc(50vh - var(--ad-banner-h, 0px)), 55vh);
     min-width: 0;
+    border-top: 1px solid var(--border);
   }
   body.desktop-layout #desktop-lower.is-open {
     display: flex;
@@ -1954,13 +1940,21 @@ body {
     .desktop-lower-expand__icon--restore {
     display: block;
   }
-  /* Expanded: the lower pane fills the workspace and the map is hidden. */
-  body.desktop-layout.desktop-lower-expanded #view-map {
+  /* Expanded: the lower pane fills the screen and map + sidebar are hidden. */
+  body.desktop-layout.desktop-lower-expanded {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lower"
+      "ads";
+  }
+  body.desktop-layout.desktop-lower-expanded #view-map,
+  body.desktop-layout.desktop-lower-expanded .app-header {
     display: none;
   }
   body.desktop-layout.desktop-lower-expanded #desktop-lower {
-    flex: 1 1 auto;
-    max-height: none;
+    height: auto;
+    min-height: 0;
     border-top: 0;
   }
   body.desktop-layout #desktop-lower .view {
@@ -1986,7 +1980,7 @@ body {
   }
   body.desktop-layout #desktop-lower #view-overview .view__scroll-body {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: start;
     gap: 14px;
   }
@@ -2010,9 +2004,11 @@ body {
     bottom: calc(18px + var(--safe-bottom));
   }
 
-  /* Ads pane below the left workspace; hidden for Gold/Platinum by ads.js. */
+  /* Full-width ad pane below the map/lower panes; hidden for Gold/Platinum
+     by ads.js. */
   body.desktop-layout .ad-banner {
     grid-area: ads;
+    width: 100%;
     margin-bottom: 0;
     min-height: 90px;
     padding: 6px 16px 10px;

@@ -217,8 +217,7 @@
       "#desktop-lower-bar [data-lower]"
     ),
     sidebarAccountStatus: document.getElementById("sidebar-account-status"),
-    sidebarLoginSlot: document.getElementById("sidebar-login-slot"),
-    sheetLoginSlot: document.getElementById("sheet-login-slot"),
+    sidebarLoginBtn: document.getElementById("sidebar-login-btn"),
     sidebarSignup: document.getElementById("sidebar-signup"),
     sidebarSegments: document.getElementById("sidebar-segments"),
     sidebarDistance: document.getElementById("sidebar-distance"),
@@ -2714,17 +2713,9 @@
     return true;
   }
 
-  function relocateLoginForm(desktop) {
-    const target = desktop ? els.sidebarLoginSlot : els.sheetLoginSlot;
-    if (target && els.loginForm && els.loginForm.parentElement !== target) {
-      target.appendChild(els.loginForm);
-    }
-  }
-
   function renderDesktop() {
     const desktop = desktopAvailable();
     document.body.classList.toggle("desktop-layout", desktop);
-    relocateLoginForm(desktop);
     renderSidebarAccount();
 
     if (!desktop) {
@@ -2905,10 +2896,9 @@
     const self = state.mode === "self";
     document.body.classList.toggle("is-desktop-signed-out", !self);
     if (els.sidebarAccountStatus) {
-      els.sidebarAccountStatus.hidden = false;
-      els.sidebarAccountStatus.textContent = self
-        ? "Signed in as " + (state.username || "Me")
-        : "Not signed in — showing demo data.";
+      els.sidebarAccountStatus.hidden = self;
+      els.sidebarAccountStatus.textContent =
+        "Not signed in — showing demo data.";
     }
     if (els.sidebarSignup) els.sidebarSignup.hidden = self;
     [els.sidebarAddFlight, els.sidebarImport].forEach(function (btn) {
@@ -3859,6 +3849,7 @@
     els.desktopLowerExpand.addEventListener("click", toggleLowerExpand);
 
     // Sidebar controls (desktop only).
+    els.sidebarLoginBtn.addEventListener("click", openSheet);
     els.sidebarOverviewBtn.addEventListener("click", function () {
       openLowerPane("overview");
     });
