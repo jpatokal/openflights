@@ -2356,6 +2356,8 @@
     state.editor.dstApid = f ? f.dstApid : "";
     state.editor.dstCode = f ? f.dstCode : "";
     state.editor.alid = f ? f.alid : "";
+    // The editor has no trip field, so carry the trip through an edit unchanged.
+    state.editor.trid = f && f.trid ? String(f.trid) : "";
     state.editor.airlineName = f ? airlineName(f) : "";
     state.editor.airlineAuto = false;
     state.editor.lastNumberCode = "";
@@ -2611,7 +2613,7 @@
       duration: els.editorDuration.value.trim(),
       registration: els.editorRegistration.value.trim(),
       note: els.editorNote.value,
-      trid: "NULL",
+      trid: (state.editor.fid && state.editor.trid) || "NULL",
     };
 
     const submitBtn = document.querySelector(
