@@ -160,6 +160,22 @@ module.exports = [
         "Jetstar",
         "airline inferred from flight number"
       );
+
+      // IATA codes can contain a digit: U2 is easyJet.
+      await h.setInputValue(page, "#editor-number", "");
+      await h.typeInto(page, "#editor-number", "U21234");
+      await page.waitForFunction(
+        () => /easyJet/i.test(document.getElementById("editor-airline").value),
+        { timeout: 20000 }
+      );
+
+      // The code may be set off from the number with a hyphen.
+      await h.setInputValue(page, "#editor-number", "");
+      await h.typeInto(page, "#editor-number", "QF-12");
+      await page.waitForFunction(
+        () => /Qantas/i.test(document.getElementById("editor-airline").value),
+        { timeout: 20000 }
+      );
       await h.closeEditor(page);
     },
   },

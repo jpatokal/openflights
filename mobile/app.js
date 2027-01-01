@@ -2236,10 +2236,18 @@
     }
   }
 
-  // Leading airline code of a flight number, e.g. "JQ123" -> "JQ".
+  // Leading airline code of a flight number, e.g. "JQ123" -> "JQ". An ICAO
+  // code is three letters, an IATA code is two letters or digits with at least
+  // one letter ("U2", "6E", "B6"). Either must be followed by something that
+  // is not a letter, such as a digit, a space or a hyphen ("QF-12"), or by the
+  // end of the number.
   function flightNumberAirlineCode(number) {
-    const m = /^\s*([A-Za-z]{2,3})/.exec(number || "");
-    return m ? m[1].toUpperCase() : "";
+    const n = (number || "").trim().toUpperCase();
+    if (!n || /^\d+$/.test(n)) return "";
+    let m = /^([A-Z]{3})(?=[^A-Z]|$)/.exec(n);
+    if (m) return m[1];
+    m = /^([A-Z0-9]{2})(?=[^A-Z]|$)/.exec(n);
+    return m && /[A-Z]/.test(m[1]) ? m[1] : "";
   }
 
   function handleFlightNumberInput() {
