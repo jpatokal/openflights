@@ -1,7 +1,12 @@
 <?php
+// This is where TripIt sends the user back: a cross-site navigation, which only a
+// Lax session cookie is sent with. tripit_rendezvous_start.php relaxed the cookie
+// for that. It stays Lax for the redirect this page answers with, and the page the
+// user lands on returns it to the site's Strict policy.
 $OF_SAMESITE_LAX = true;
 
 require_once "locale.php";
+of_session_relaxed_done();
 require_once "db_pdo.php";
 require_once "tripit_common.php";
 
