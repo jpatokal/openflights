@@ -159,6 +159,83 @@ class FlightsJsonRouteCase extends WebTestCase {
 }
 
 /**
+ * A logged-in user looking at another user's profile gets that user's flight
+ * list if the profile is open, and never their own flights under another name.
+ */
+class FlightsOfAnotherUserCase extends WebTestCase {
+    public function test() {
+        global $webroot, $settings;
+
+        $dbh = db_connect();
+        $name = "ofopenprofiletest";
+        $dbh->prepare("DELETE f FROM flights f JOIN users u ON f.uid = u.uid WHERE u.name = ?")->execute([$name]);
+        $dbh->prepare("DELETE FROM users WHERE name = ?")->execute([$name]);
+        $dbh->prepare("INSERT INTO users(name, password, public, email) VALUES(?, '', 'O', '')")->execute([$name]);
+        $otherUid = $dbh->lastInsertId();
+        $dbh->prepare(
+            "INSERT INTO flights(uid, src_apid, dst_apid, src_date, distance, duration, alid, mode, opp, note, upd_time)
+             SELECT ?, src_apid, dst_apid, src_date, distance, duration, alid, mode, opp, 'theirs', NOW()
+             FROM flights WHERE uid = ? LIMIT 1"
+        )->execute([$otherUid, db_uid($dbh)]);
+
+        try {
+            assert_login($this);
+            $notes = function ($json) {
+                return array_column(json_decode($json, true), "note");
+            };
+
+            $own = $notes($this->post($webroot . "php/flights.php", ["user" => "0"]));
+            $this->assertNotContains("theirs", $own, "Own list has only own flights");
+            $this->assertNotEmpty($own);
+
+            $open = $notes($this->post($webroot . "php/flights.php", ["user" => $name]));
+            $this->assertSame(["theirs"], $open, "An open profile lists its owner's flights");
+
+            // Asking for yourself by name is still your own list
+            $self = $notes($this->post($webroot . "php/flights.php", ["user" => $settings["name"]]));
+            $this->assertSame($own, $self);
+
+            // A profile that is merely public (map only) reveals no flight details
+            $dbh->prepare("UPDATE users SET public = 'Y' WHERE uid = ?")->execute([$otherUid]);
+            $closed = $notes($this->post($webroot . "php/flights.php", ["user" => $name]));
+            $this->assertSame([], $closed, "A non-open profile lists no flights");
+
+            // Route lists are nobody's flights, so they are still there on such a profile
+            global $route;
+            $sth = $dbh->prepare("SELECT alid FROM airlines WHERE iata = ?");
+            $sth->execute([$route["core_al_iata"]]);
+            $routes = json_decode(
+                $this->post($webroot . "php/flights.php", ["user" => $name, "id" => "L" . $sth->fetchColumn() . ","]),
+                true
+            );
+            $this->assertNotEmpty($routes, "Route lists still work on a non-open profile");
+
+            // A trip page names the trip instead of the user. An open trip lists its
+            // flights, and only those, even if the rest of its owner's profile is not open.
+            $dbh->prepare("INSERT INTO trips(name, url, uid, public) VALUES('theirs', '', ?, 'O')")
+                ->execute([$otherUid]);
+            $trid = $dbh->lastInsertId();
+            $dbh->prepare("UPDATE flights SET trid = ? WHERE uid = ?")->execute([$trid, $otherUid]);
+            $dbh->prepare(
+                "INSERT INTO flights(uid, src_apid, dst_apid, src_date, distance, duration, alid, mode, opp, note, upd_time)
+                 SELECT uid, src_apid, dst_apid, src_date, distance, duration, alid, mode, opp, 'not in the trip', NOW()
+                 FROM flights WHERE uid = ?"
+            )->execute([$otherUid]);
+            $trip = $notes($this->post($webroot . "php/flights.php", ["user" => "0", "trid" => $trid]));
+            $this->assertSame(["theirs"], $trip, "An open trip lists its flights, and no others of its owner");
+
+            $dbh->prepare("UPDATE trips SET public = 'Y' WHERE trid = ?")->execute([$trid]);
+            $trip = $notes($this->post($webroot . "php/flights.php", ["user" => "0", "trid" => $trid]));
+            $this->assertSame([], $trip, "A non-open trip lists no flights");
+        } finally {
+            $dbh->prepare("DELETE FROM trips WHERE uid = ?")->execute([$otherUid]);
+            $dbh->prepare("DELETE FROM flights WHERE uid = ?")->execute([$otherUid]);
+            $dbh->prepare("DELETE FROM users WHERE uid = ?")->execute([$otherUid]);
+        }
+    }
+}
+
+/**
  * A logged-in user's flight is returned in the JSON list with all fields.
  */
 class FlightsJsonLoggedInCase extends WebTestCase {

@@ -50,6 +50,31 @@ if (!$uid || empty($uid)) {
         // default to demo mode if not
         $uid = $OF_DEMO_UID;
     }
+} elseif (!$export && !in_array(substr($apid, 0, 1), ["R", "L"])) {
+    // Logged in, but looking at somebody else's profile or trip? map.php draws its owner's
+    // map then (and stats.php counts a profile's flights), so the flight list must be the
+    // owner's too, instead of mixing the viewer's own flights into another user's page.
+    // Route lists are left alone: they show an airport's or airline's routes, which are
+    // nobody's flights.
+    $user = $_POST["user"] ?? null;
+    $owner = false;
+    if ($user && $user != "0") {
+        $sth = $dbh->prepare("SELECT uid, public FROM users WHERE name = ?");
+        $sth->execute([$user]);
+        $owner = $sth->fetch();
+    } elseif ($trid && $trid != "0" && $trid != "null") {
+        // A trip page names the trip, not its owner
+        $sth = $dbh->prepare("SELECT uid, public FROM trips WHERE trid = ?");
+        $sth->execute([$trid]);
+        $owner = $sth->fetch();
+    }
+    if ($owner && $owner["uid"] != $uid) {
+        if ($owner["public"] != "O") {
+            // Only "open" profiles and trips show their flight details
+            die("[]");
+        }
+        $uid = $owner["uid"];
+    }
 }
 
 $params = [];
