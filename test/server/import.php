@@ -54,6 +54,74 @@ class ImportCSVWithCROnlyTerminators extends WebTestCase {
 
         upload_fixture($this, "cr-only.csv", "CSV");
         $this->assertText("Flights successfully imported");
+
+        // The "success" message alone proves nothing: a file read as a single
+        // line is all header. Every row after the first must become a flight.
+        global $webroot;
+        $lines = count(array_filter(explode("\r", file_get_contents("./fixtures/cr-only.csv"))));
+        $flights = json_decode($this->post($webroot . "php/flights.php", []), true);
+        $this->assertCount($lines - 1, $flights, "One flight per CSV row after the header");
+    }
+}
+
+/**
+ * Exports made before quotes were escaped can hold a note like "Seat pitch 34"", which
+ * a CSV reader takes for a field that is still open. Every line stays a flight of its own.
+ */
+class ImportCSVFromOldExportWithLoneQuoteTest extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        cleanup();
+
+        $result = login($this);
+        $this->assertEqual($result->status, "1");
+
+        upload_fixture($this, "of-old-export-lone-quote.csv", "CSV");
+        $this->assertText("Flights successfully imported");
+
+        $flights = json_decode($this->post($webroot . "php/flights.php", []), true);
+        $routes = [];
+        foreach ($flights as $flight) {
+            $routes[$flight["date"]] = $flight["src_code"] . "-" . $flight["dst_code"];
+        }
+        ksort($routes);
+        $this->assertEquals(
+            [
+                "2019-03-01" => "SIN-NRT",
+                "2019-03-09" => "NRT-SIN",
+                "2020-01-15" => "LHR-JFK",
+                "2022-11-11" => "SYD-MEL",
+            ],
+            $routes,
+            "One flight per line, each with its own airports"
+        );
+    }
+}
+
+/**
+ * A row may stop at the last cell it has a value for, and a file may hold blank lines
+ * and rows of nothing but commas, as a spreadsheet writes an empty row.
+ * A row without an airline gets none, instead of whichever airline a search for "" finds.
+ */
+class ImportCSVWithShortRowsAndBlankLinesTest extends WebTestCase {
+    public function test() {
+        cleanup();
+
+        $result = login($this);
+        $this->assertEqual($result->status, "1");
+
+        upload_fixture($this, "of-short-rows.csv", "CSV");
+        $this->assertText("Flights successfully imported");
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT alid FROM flights WHERE uid = ? ORDER BY src_date");
+        $sth->execute([db_uid($dbh)]);
+        $alids = $sth->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(3, $alids, "One flight per row that is not empty");
+        $this->assertEquals(-1, $alids[0], "No airline for the row without one");
+        $this->assertNotEquals(-1, $alids[1]);
+        $this->assertEquals($alids[1], $alids[2], "The same airline by flight number and by name");
     }
 }
 

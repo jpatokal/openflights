@@ -69,6 +69,33 @@ function nbsp_trim($string) {
 }
 
 /**
+ * Parse CSV data into an array of rows, one flight per line.
+ *
+ * @param $data string Contents of the CSV file
+ * @return array Rows, each an array of 19 or more cells
+ */
+function parse_csv($data) {
+    // PHP only ends a line at LF, so a file with CR line endings would be
+    // read as a header and nothing else
+    if (strpos($data, "\n") === false) {
+        $data = str_replace("\r", "\n", $data);
+    }
+
+    $rows = [];
+    foreach (preg_split('/(?<=\n)/', $data, -1, PREG_SPLIT_NO_EMPTY) as $line) {
+        $row = str_getcsv($line, ",", '"', "\\");
+        // A blank line, or a row of nothing but commas, as a spreadsheet
+        // writes an empty row, is not a flight
+        if (trim(implode("", $row)) === "") {
+            continue;
+        }
+        // A row may stop at the last cell it has a value for
+        $rows[] = array_pad($row, 19, "");
+    }
+    return $rows;
+}
+
+/**
  * Validate date field.
  *
  * @param $dbh PDO OpenFlights DB handler
@@ -383,13 +410,13 @@ switch ($fileType) {
             die_nicely(_("Sorry, the filename must end in '.csv'."));
         }
 
-        $csvFile = file($uploadFile);
-        if (!$csvFile) {
+        $csvData = file_get_contents($uploadFile);
+        if (!$csvData) {
             die_nicely(_("Unable to open CSV file."));
         }
 
         // Convert the whole file into a giant array
-        $rows = array_map('str_getcsv', $csvFile);
+        $rows = parse_csv($csvData);
         break;
 
     default:
