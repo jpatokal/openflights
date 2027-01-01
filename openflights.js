@@ -1192,7 +1192,9 @@ function xmlhttpPost(strURL, id, param) {
         case "dst_ap3":
         case "src_ap4":
         case "dst_ap4":
-          var apdata = cols[0];
+          // The combined search answers a two-letter code with an airline,
+          // whose ID is a number: that is no airport
+          var apdata = String(cols[0]);
           var apid = apdata.split(":")[1];
           if (apid && apid != 0) {
             $(param + "id").value = apdata;
@@ -1581,7 +1583,19 @@ function xmlhttpPost(strURL, id, param) {
     case URL_GETCODE:
       const getcodeParams = new URLSearchParams();
       getcodeParams.set("mode", getMode());
-      getcodeParams.set("searchType", "multisearch");
+      // The combined search looks only among airlines when the text is two
+      // bytes long as the server reads it, and among airports first for any
+      // other length: it would fill a carrier field with an airport (SIA,
+      // JAL, ANA). Only then does a carrier field ask for airlines alone, so
+      // a two-letter code gets the answer it always got.
+      var getcodeType = "multisearch";
+      if (param.startsWith("airline")) {
+        const asRead = id.split(/[.(]/)[0].trim(); // as trim_query() reads it
+        if (new TextEncoder().encode(asRead).length != 2) {
+          getcodeType = "airline";
+        }
+      }
+      getcodeParams.set("searchType", getcodeType);
       getcodeParams.set("searchText", id);
       getcodeParams.set("quick", true);
       query = getcodeParams.toString();
