@@ -212,3 +212,29 @@ class SearchRailwayByNameTest extends WebTestCase {
         $this->assertText('"alias":"' . $railway["alias"] . '"');
     }
 }
+
+/**
+ * Paging through search results returns the next page, not the first again
+ */
+class SearchAirlinePagingTest extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        // A search broad enough to need several pages of 10
+        $params = array("action" => "SEARCH", "name" => "Air", "mode" => "F", "iatafilter" => "false");
+
+        $first = explode("\n", $this->post($webroot . "php/alsearch.php", $params));
+        [$offset, $max] = explode(";", $first[0]);
+        $this->assertSame("0", $offset);
+        $this->assertGreaterThan(20, (int)$max, "Search should span several pages");
+
+        $second = explode("\n", $this->post($webroot . "php/alsearch.php", $params + ["offset" => "10"]));
+        $this->assertSame("10", explode(";", $second[0])[0], "Second page reports its offset");
+        $this->assertCount(11, $second, "Second page has its header plus 10 airlines");
+        $this->assertNotSame($first[1], $second[1], "Second page does not repeat the first");
+
+        // Junk offsets fall back to the first page
+        $junk = explode("\n", $this->post($webroot . "php/alsearch.php", $params + ["offset" => "abc"]));
+        $this->assertSame($first[1], $junk[1]);
+    }
+}
