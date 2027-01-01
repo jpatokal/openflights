@@ -298,7 +298,9 @@ TXT;
 
                 if (count($issues['items']) > 0) {
                     // Found something, probably should use it as the closest possible match...
-                    break;
+                    // Leave both loops: the search strings go from most to least specific,
+                    // and carrying on would replace this match with a later (possibly empty) result.
+                    break 2;
                 }
             }
         }
