@@ -25,5 +25,10 @@ class CheckAnalyseStats extends WebTestCase {
         $this->assertText('"vehicles":1');
         $this->assertText('"distance":' . $flight2["distance"]);
         $this->assertText('"duration":"' . $flight2["duration"] . '"');
+
+        // Total duration in seconds: the test user's one flight lasts 02:00
+        $total = json_decode($stats, true)["total"];
+        [$hours, $minutes] = explode(":", $flight2["duration"]);
+        $this->assertSame($hours * 3600 + $minutes * 60, $total["duration_s"]);
     }
 }
