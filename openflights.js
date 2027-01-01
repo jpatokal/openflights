@@ -2921,6 +2921,11 @@ function editPointer(offset) {
  * @param idx
  */
 function preEditFlight(fid, idx) {
+  // Ask before touching the editor's state or loading anything, so that Cancel
+  // leaves the flight being edited exactly as it was
+  if (getCurrentPane() != "input" && !confirmDiscardInput("EDIT")) {
+    return;
+  }
   fidPtr = idx;
   $("b_prev").disabled = fidPtr <= 0;
   $("b_next").disabled = fidPtr >= fidList.length - 1;
@@ -2929,6 +2934,9 @@ function preEditFlight(fid, idx) {
 }
 
 function preCopyFlight(fid) {
+  if (getCurrentPane() != "input" && !confirmDiscardInput("COPY")) {
+    return;
+  }
   xmlhttpPost(URL_FLIGHTS, fid, "COPY");
 }
 
@@ -2947,7 +2955,10 @@ function editFlight(str, param) {
 
   if (getCurrentPane() != "input") {
     // EDIT -> edit, COPY -> add
-    openDetailedInput(param);
+    if (!openDetailedInput(param)) {
+      // User wants to keep the flight they were editing
+      return;
+    }
   }
 
   var flight = flights[0];
@@ -4375,6 +4386,44 @@ function clearStack() {
   }
 }
 
+/**
+ * If the user has unsaved changes in an open input pane, ask whether they can
+ * be thrown away.
+ * @param param {string} ADD, COPY or EDIT: what the pane is about to be used for
+ * @returns {boolean} true if there is nothing to lose or the user agreed
+ */
+function confirmDiscardInput(param) {
+  if (!(findPane("input") || findPane("multiinput")) || !hasChanged()) {
+    return true;
+  }
+  var msg;
+  switch (param) {
+    case "ADD":
+    case "COPY":
+      msg = gt.gettext(
+        "You are already editing a flight. OK to discard your changes and add a new flight instead?"
+      );
+      break;
+
+    case "EDIT":
+      msg = gt.gettext(
+        "You are already editing a flight. OK to discard your changes and edit this flight instead?"
+      );
+      break;
+  }
+  if (!confirm(msg)) {
+    return false;
+  }
+  // Agreed, so don't ask again when the pane is reopened
+  changed = false;
+  return true;
+}
+
+/**
+ * Opens the detailed (single flight) editor
+ * @param param {string}
+ * @returns {boolean} false if the user chose to keep the flight they were editing
+ */
 function openDetailedInput(param) {
   // Does the user already have an input pane open?
   var p = findPane("input");
@@ -4383,25 +4432,8 @@ function openDetailedInput(param) {
   }
   if (p) {
     // Have they changed it, and do they want to throw away the changes?
-    if (hasChanged()) {
-      var msg;
-      switch (param) {
-        case "ADD":
-        case "COPY":
-          msg = gt.gettext(
-            "You are already editing a flight. OK to discard your changes and add a new flight instead?"
-          );
-          break;
-
-        case "EDIT":
-          msg = gt.gettext(
-            "You are already editing a flight. OK to discard your changes and edit this flight instead?"
-          );
-          break;
-      }
-      if (!confirm(msg)) {
-        return;
-      }
+    if (!confirmDiscardInput(param)) {
+      return false;
     }
     $(paneStack[p]).style.display = "none";
     paneStack.splice(p, 1); // remove the previous "input" pane from stack
@@ -4432,6 +4464,7 @@ function openDetailedInput(param) {
   $("qsmini").style.display = "none";
   $("newairport").style.display = "inline";
   $("input_status").innerHTML = "";
+  return true;
 }
 
 /**
