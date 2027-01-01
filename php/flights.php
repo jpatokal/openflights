@@ -172,11 +172,10 @@ foreach ($sth as $row) {
         $row["code"] = $row["al_name"] . " (" . $row["code"] . ")";
         $note = $row["stops"] == "0"
             ? _("Direct")
-            :  sprintf(_("% stops"), $row["stops"]);
+            : sprintf(_("%s stops"), $row["stops"]);
 
-        // TODO: This clobbers the $note set above... Suspect it should append?
         if ($row["codeshare"] == "Y") {
-            $note = _("Codeshare");
+            $note .= ", " . _("Codeshare");
         }
     } else {
         $note = $row["note"];
