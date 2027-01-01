@@ -312,3 +312,53 @@ class KmlExportTimesCase extends WebTestCase {
         $this->assertStringContainsString("<begin>2024-02-03T00:00:00+08:00</begin>", $kml);
     }
 }
+
+// A journey of 24 hours or longer keeps its duration in the list, the stats and the CSV export
+class LongDurationCase extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        assert_login($this);
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT apid FROM airports WHERE iata = ?");
+        $sth->execute(["HEL"]);
+        $src = $sth->fetchColumn();
+        $sth->execute(["ARN"]);
+        $dst = $sth->fetchColumn();
+
+        $this->post($webroot . "php/submit.php", [
+            "param" => "ADD",
+            "src_apid" => $src,
+            "dst_apid" => $dst,
+            "src_date" => "2023-07-08",
+            "src_time" => "17:00",
+            "mode" => "S",
+            "number" => "",
+            "trid" => "NULL",
+            "plane" => "",
+            "note" => "LongDurationCase",
+            "distance" => "246",
+            "duration" => "30:15",
+        ]);
+        $this->assertText("1;");
+
+        $flights = json_decode($this->post($webroot . "php/flights.php", ["year" => "2023"]), true);
+        $stats = json_decode($this->post($webroot . "php/stats.php", ["year" => "2023"]), true);
+        $csv = $this->get($webroot . "php/flights.php", ["export" => "export", "year" => "2023"]);
+
+        // Clean up before asserting, so a failure does not leave the journey behind
+        $durations = [];
+        foreach ($flights as $flight) {
+            if ($flight["note"] === "LongDurationCase") {
+                $durations[] = $flight["duration"];
+                $this->post($webroot . "php/submit.php", ["param" => "DELETE", "fid" => $flight["fid"]]);
+            }
+        }
+
+        // Not "06:15", which is 30:15 wrapped around the clock
+        $this->assertSame(["30:15"], $durations);
+        $this->assertSame("30:15", $stats["longshort"]["longest"]["duration"]);
+        $this->assertStringContainsString(",246,30:15,", $csv);
+    }
+}

@@ -128,7 +128,7 @@ if ($row) {
 // longest and shortest
 $sql = <<<SQL
 (
-    SELECT 'longest' AS prop, f.distance, DATE_FORMAT(duration, '%H:%i') AS duration,
+    SELECT 'longest' AS prop, f.distance, TIME_FORMAT(duration, '%H:%i') AS duration,
            s.iata AS src_iata, s.icao AS src_icao, s.apid AS src_apid,
            d.iata AS dst_iata, d.icao AS dst_icao, d.apid AS dst_apid
     FROM flights AS f, airports AS s, airports AS d
@@ -138,7 +138,7 @@ $sql = <<<SQL
 )
 UNION
 (
-    SELECT 'shortest' AS prop, f.distance, DATE_FORMAT(duration, '%H:%i') AS duration,
+    SELECT 'shortest' AS prop, f.distance, TIME_FORMAT(duration, '%H:%i') AS duration,
            s.iata AS src_iata, s.icao AS src_icao, s.apid AS src_apid,
            d.iata AS dst_iata, d.icao AS dst_icao, d.apid AS dst_apid
     FROM flights AS f, airports AS s, airports AS d
