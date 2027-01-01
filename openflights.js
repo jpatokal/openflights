@@ -37,6 +37,10 @@ var logged_in = false,
 var input_srcmarker, input_dstmarker, input_line, input_toggle, input_al_toggle;
 var changed = false,
   majorEdit = false;
+// Airport and airline fields, by input ID: the text the program last put in
+// each, and whether the user has typed in it since. See isTypedOver().
+var pickedText = {},
+  userTyped = {};
 
 // Some helpers for multi-input handling
 const MULTI_INPUT_ORDER = [
@@ -726,6 +730,36 @@ function prepareAutocomplete(
 ) {
   const inputElement = document.getElementById(inputId);
 
+  // Airports and airlines are saved by the ID in a hidden field, which typing
+  // in the field does not change. Note what the program puts in the field,
+  // and whether the user has typed in it since: see isTypedOver().
+  const idElement = document.getElementById(inputId + "id");
+  if ((searchType === "airport" || searchType === "airline") && idElement) {
+    const value = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    );
+    for (const element of [inputElement, idElement]) {
+      // Only the program sets the value this way: typing does not
+      Object.defineProperty(element, "value", {
+        configurable: true,
+        get() {
+          return value.get.call(this);
+        },
+        set(text) {
+          value.set.call(this, text);
+          if (element === inputElement) {
+            pickedText[inputId] = this.value;
+          }
+          delete userTyped[inputId];
+        },
+      });
+    }
+    inputElement.addEventListener("input", () => {
+      userTyped[inputId] = true;
+    });
+  }
+
   autocomplete({
     input: inputElement,
     minLength: 1,
@@ -1320,19 +1354,25 @@ function xmlhttpPost(strURL, id, param) {
             $("src_date" + indexes[i]).focus();
             return;
           }
-          var src_apid = getApid("src_ap" + indexes[i]);
+          var src_apid = isTypedOver("src_ap" + indexes[i])
+            ? 0
+            : getApid("src_ap" + indexes[i]);
           if (!src_apid || src_apid == "0") {
             alert(gt.gettext("Please enter a valid source airport."));
             $("src_ap" + indexes[i]).focus();
             return;
           }
-          var dst_apid = getApid("dst_ap" + indexes[i]);
+          var dst_apid = isTypedOver("dst_ap" + indexes[i])
+            ? 0
+            : getApid("dst_ap" + indexes[i]);
           if (!dst_apid || dst_apid == "0") {
             alert(gt.gettext("Please enter a valid destination airport."));
             $("dst_ap" + indexes[i]).focus();
             return;
           }
-          var alid = $("airline" + indexes[i] + "id").value;
+          var alid = isTypedOver("airline" + indexes[i])
+            ? 0
+            : $("airline" + indexes[i] + "id").value;
           var airline = $("airline" + indexes[i]).value.trim();
           if (!alid || alid == 0) {
             // TODO: Do we need this comparison against placeholder?
@@ -3367,6 +3407,34 @@ function airportCodeToAirport(type) {
  * @param type
  * @param airport
  */
+/**
+ * A picked airport or airline stays selected while the user types in its
+ * field: the map and the times on screen still describe it. Has the user
+ * typed something else over it? Then its ID no longer says what the field
+ * shows, and must not be saved or copied to another field. Text that is the
+ * start of what was picked, goes on after it, or is the code it shows in
+ * brackets is still the same entry: a name without its code, say, or with a
+ * stray blank.
+ * @param inputId {string} ID of an airport or airline input
+ * @returns {boolean}
+ */
+function isTypedOver(inputId) {
+  if (!userTyped[inputId]) {
+    return false;
+  }
+  const tidy = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const typed = tidy($(inputId).value);
+  const picked = tidy(pickedText[inputId] || "");
+  return (
+    typed === "" ||
+    !(
+      picked.startsWith(typed) ||
+      typed.startsWith(picked) ||
+      picked.includes("(" + typed + ")")
+    )
+  );
+}
+
 function invalidateField(type, airport = false) {
   // TODO: Do we need this comparison against placeholder?
   if ($(type).value != "" && $(type).value != $(type).placeholder) {
@@ -3844,6 +3912,8 @@ function markingLimit(element) {
  */
 function swapAirports(manual) {
   var srcName, srcData;
+  const picked = { ...pickedText },
+    typed = { ...userTyped };
   if (manual) {
     srcName = $("src_ap").value;
     srcData = $("src_apid").value;
@@ -3866,6 +3936,13 @@ function swapAirports(manual) {
     // Clear out DST
     $("dst_ap").value = "";
     $("dst_apid").value = "";
+  }
+  // What the user typed over a picked airport moves with the text
+  pickedText["src_ap"] = picked["dst_ap"];
+  userTyped["src_ap"] = typed["dst_ap"];
+  if (manual) {
+    pickedText["dst_ap"] = picked["src_ap"];
+    userTyped["dst_ap"] = typed["src_ap"];
   }
 
   // Redraw markers and airline codes
@@ -4009,7 +4086,11 @@ function replicateSelection(source) {
     $(target).style.color = "#000";
     $(target + "id").value = $(source + "id").value;
   }
-  if ($(al_source + "id").value != 0 && $(al_target + "id").value == 0) {
+  if (
+    $(al_source + "id").value != 0 &&
+    !isTypedOver(al_source) &&
+    $(al_target + "id").value == 0
+  ) {
     $(al_target).value = $(al_source).value;
     $(al_target).style.color = "#000";
     $(al_target + "id").value = $(al_source + "id").value;
