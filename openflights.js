@@ -891,14 +891,21 @@ function drawAirport(
 }
 
 /**
+ * Encode text so it can be used as a string argument inside a single-quoted
+ * onclick attribute. encodeURI leaves apostrophes alone, and every one of them
+ * has to go: "Xi'an Xianyang, Xi'an" has two.
+ * @param str {string}
+ * @returns {string}
+ */
+function encodeURIQuote(str) {
+  return encodeURI(str).replace(/'/g, "&apos;");
+}
+
+/**
  * Run when the user clicks on an airport marker
  * @param airport
  */
 function onAirportSelect(airport) {
-  function encodeURIQuote(str) {
-    return encodeURI(str).replace("'", "&apos;");
-  }
-
   apid = airport.attributes.apid;
   var code = airport.attributes.code;
   var coreid = airport.attributes.coreid;
@@ -2066,7 +2073,7 @@ function updateMap(str, url) {
       '","' +
       coreid +
       '", "' +
-      encodeURI(desc) +
+      encodeURIQuote(desc) +
       // TODO: alt text
       "\");'><img src='/img/icon_copy.png' width=16 height=16 title='" +
       title +
