@@ -1019,9 +1019,13 @@ body {
 }
 .sheet__section--actions {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+#sheet-save {
+  flex: 1 1 100%;
 }
 .sheet__section[hidden] {
   display: none;
@@ -1267,6 +1271,119 @@ body {
 .field__label {
   font-size: 13px;
   font-weight: 600;
+}
+.field__hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.field__hint a {
+  color: var(--primary);
+  font-weight: 600;
+}
+.field[hidden],
+.visibility-options[hidden],
+.visibility-option__field[hidden],
+.visibility-option__note[hidden],
+.visibility-option__lock[hidden] {
+  display: none;
+}
+.visibility-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.visibility-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.visibility-option.is-locked {
+  opacity: 0.55;
+  background: var(--surface-2);
+}
+.visibility-option__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.visibility-option.is-locked .visibility-option__header {
+  cursor: not-allowed;
+}
+.visibility-option__header input {
+  margin-top: 2px;
+}
+.visibility-option__body {
+  display: block;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.visibility-option__body strong {
+  font-size: 13px;
+  color: var(--text);
+}
+.visibility-option__body small {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.visibility-option__lock {
+  color: var(--text-muted);
+  vertical-align: -2px;
+  margin-left: 4px;
+}
+.visibility-option__note {
+  margin: 0;
+  padding-left: 23px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.visibility-option__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 23px;
+}
+.profile-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.profile-link[hidden] {
+  display: none;
+}
+.profile-link__row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.profile-link__url {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 13px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.profile-link__url:hover {
+  text-decoration: underline;
+}
+.profile-link__copy {
+  flex: 0 0 auto;
+  padding: 9px 12px;
 }
 .input {
   appearance: none;

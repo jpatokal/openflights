@@ -124,6 +124,40 @@ class CheckTop10AirlineFilteredFlightCountStats extends WebTestCase {
 }
 
 /**
+ * View private profile Top 10 with the guest password
+ */
+class CheckPrivateGuestPasswordTop10 extends WebTestCase {
+    public function test() {
+        global $webroot, $settings, $flight2;
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $original = $sth->fetch();
+
+        try {
+            $sth = $dbh->prepare("UPDATE users SET public='N', guestpw = ? WHERE name = ?");
+            $sth->execute([$settings["guestpw"], $settings["name"]]);
+
+            $top10 = $this->post($webroot . "php/top10.php", [
+                "user" => $settings["name"],
+                "guestpw" => $settings["guestpw"],
+            ]);
+            $json = json_decode($top10, true);
+            $this->assertIsArray($json, "Top 10 response is JSON");
+            $this->assertArrayNotHasKey("error", $json, "Guest password grants access");
+            $route = array_find($json["routes"], function ($val) use ($flight2) {
+                return $val["src_apid"] == $flight2["src_apid"];
+            });
+            $this->assertNotEqual($route, null, "Guest sees the user's route");
+        } finally {
+            $sth = $dbh->prepare("UPDATE users SET public = ?, guestpw = ? WHERE name = ?");
+            $sth->execute([$original["public"], $original["guestpw"], $settings["name"]]);
+        }
+    }
+}
+
+/**
  * Check by-distance Top 10 stats
  */
 class CheckTop10DistanceStats extends WebTestCase {

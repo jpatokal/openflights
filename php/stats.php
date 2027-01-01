@@ -13,6 +13,7 @@ $uid = $_SESSION["uid"] ?? $OF_DEMO_UID;
 
 // This applies only when viewing another user's flights
 $user = $_POST["user"] ?? ($_GET["user"] ?? null);
+$guestpw = $_POST["guestpw"] ?? ($_GET["guestpw"] ?? null);
 $trid = $_POST["trid"] ?? null;
 
 // Verify that this trip and user are public
@@ -35,17 +36,25 @@ if ($uid == 1 && $trid && $trid != "0") {
 }
 if ($user && $user != "0") {
     // Verify that we're allowed to view this user's flights
-    $sql = "SELECT uid, public FROM users WHERE name = ?";
+    $sql = "SELECT uid, public, guestpw, IF(guestpw = ?, 'Y', 'N') AS pwmatch FROM users WHERE name = ?";
     $sth = $dbh->prepare($sql);
-    $sth->execute([$user]);
+    $sth->execute([$guestpw, $user]);
     $row = $sth->fetch();
     if (!$row) {
         die(json_encode(["error" => _("User not found.")]));
     }
 
     $public = $row["public"];
+    if ($public == "N" && $row["pwmatch"] == "N") {
+        if (!$row["guestpw"]) {
+            die(json_encode(["error" => _("This user's flights are not public.")]));
+        }
+        die(json_encode(["error" => _("This user's flights are password-protected.")]));
+    }
+
+    // A valid guest password unlocks the full log for a private profile.
     if ($public == "N") {
-        die(json_encode(["error" => _("This user's flights are not public.")]));
+        $public = "O";
     }
 
     $uid = $row["uid"];

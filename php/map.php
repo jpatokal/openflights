@@ -11,6 +11,9 @@ $trid = $_POST["trid"] ?? ($_GET["trid"] ?? null);
 
 $uid = $_SESSION["uid"] ?? null;
 $challenge = $_SESSION["challenge"] ?? null;
+// Own profile visibility settings, exposed only to the signed-in owner.
+$profile_public = null;
+$guestpw_set = false;
 if (!$uid || empty($uid)) {
     // If not logged in, default to demo mode and warn app that we're (no longer?) logged in
     $uid = $OF_DEMO_UID;
@@ -28,7 +31,7 @@ if (!$uid || empty($uid)) {
 
     // Elite/editor can change outside the login flow (for example after a
     // donation). Refresh them so a session does not pin an outdated badge.
-    $sth = $dbh->prepare("SELECT elite, editor FROM users WHERE uid = ?");
+    $sth = $dbh->prepare("SELECT elite, editor, public, guestpw FROM users WHERE uid = ?");
     $sth->execute([$uid]);
     $row = $sth->fetch();
     if ($row) {
@@ -36,6 +39,8 @@ if (!$uid || empty($uid)) {
         $editor = $row["editor"];
         $_SESSION["elite"] = $elite;
         $_SESSION["editor"] = $editor;
+        $profile_public = $row["public"] ?? "Y";
+        $guestpw_set = !empty($row["guestpw"]);
     }
 }
 
@@ -103,7 +108,7 @@ if ($user && $user != "0") {
     $public = $row["public"];
     $elite = $row["elite"];
     $logged_in = "demo"; // we are *not* this user
-    if ($public == "O") {
+    if ($public == "O" || ($public == "N" && $row["pwmatch"] == "Y")) {
         $_SESSION["openuid"] = $uid;
         $_SESSION["opentrid"] = null;
     }
@@ -156,6 +161,11 @@ if ($row) {
         "editor" => $editor ?? "",
         "challenge" => $challenge,
     ];
+}
+
+if ($logged_in !== "demo") {
+    $stats["profile_public"] = $profile_public ?? "Y";
+    $stats["guestpw_set"] = $guestpw_set;
 }
 
 // List of all flights (unique by airport pair)

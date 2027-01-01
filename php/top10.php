@@ -15,7 +15,8 @@ $uid = $_SESSION["uid"] ?? $OF_DEMO_UID;
 // and processed the same way null.
 
 // "user" applies only when viewing another user's flights
-$user = $_POST["user"] ?? null;
+$user = $_POST["user"] ?? ($_GET["user"] ?? null);
+$guestpw = $_POST["guestpw"] ?? ($_GET["guestpw"] ?? null);
 $trid = $_POST["trid"] ?? null;
 $alid = $_POST["year"] ?? null;
 $mode = $_POST["mode"] ?? "F";
@@ -70,15 +71,20 @@ if ($uid == 1 && $trid && $trid != "0") {
 }
 if ($user && $user != "0") {
     // Verify that we're allowed to view this user's flights
-    $sth = $dbh->prepare("SELECT uid, public FROM users WHERE name = ?");
-    $sth->execute([$user]);
+    $sth = $dbh->prepare(
+        "SELECT uid, public, guestpw, IF(guestpw = ?, 'Y', 'N') AS pwmatch FROM users WHERE name = ?"
+    );
+    $sth->execute([$guestpw, $user]);
     $row = $sth->fetch();
     if (!$row) {
         die(json_encode(["error" => _("No such user.")]));
     }
 
-    if ($row["public"] == "N") {
-        die(json_encode(["error" => _("This user's flights are not public.")]));
+    if ($row["public"] == "N" && $row["pwmatch"] == "N") {
+        if (!$row["guestpw"]) {
+            die(json_encode(["error" => _("This user's flights are not public.")]));
+        }
+        die(json_encode(["error" => _("This user's flights are password-protected.")]));
     }
 
     $uid = $row["uid"];

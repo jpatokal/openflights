@@ -15,7 +15,7 @@
     />
     <link rel="stylesheet" href="/css/ol.min.css" />
     <link rel="stylesheet" href="/css/ol-layerswitcher.min.css" />
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="app.css?v=7" />
   </head>
   <body>
     <div id="loading-bar" class="loading-bar" hidden></div>
@@ -501,6 +501,97 @@
           >Donate</a>
         </div>
 
+        <div id="sheet-profile" class="sheet__section" hidden>
+          <h3>Profile visibility</h3>
+          <div class="visibility-options" role="radiogroup" aria-label="Profile visibility">
+            <div class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-privacy" value="private" />
+                <span class="visibility-option__body">
+                  <strong>Private</strong>:
+                  <small>Only you can see your flight log.</small>
+                </span>
+              </label>
+            </div>
+
+            <div id="profile-option-guests" class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-privacy" value="guests" />
+                <span class="visibility-option__body">
+                  <strong>Guests</strong><svg
+                    id="profile-guests-lock"
+                    class="visibility-option__lock"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"
+                      fill="currentColor"
+                    /></svg
+                  >:
+                  <small>Only people with the guest password can see your flight log.</small>
+                </span>
+              </label>
+              <p id="profile-guests-note" class="visibility-option__note" hidden>
+                Gold and Platinum members can password-protect their flights.
+              </p>
+              <div id="profile-guestpw-field" class="visibility-option__field" hidden>
+                <label class="field">
+                  <span class="field__label">Guest password</span>
+                  <input
+                    id="profile-guestpw"
+                    class="input"
+                    type="text"
+                    autocomplete="off"
+                  />
+                </label>
+                <span id="profile-guestpw-hint" class="field__hint"></span>
+              </div>
+            </div>
+
+            <div class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-privacy" value="public" />
+                <span class="visibility-option__body">
+                  <strong>Public</strong>:
+                  <small>Map and general statistics are visible; flight details stay hidden.</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-privacy" value="open" />
+                <span class="visibility-option__body">
+                  <strong>Open</strong>:
+                  <small>Anyone with the link can see your detailed flight log.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div id="profile-link" class="profile-link" hidden>
+            <span class="field__label">Your profile link</span>
+            <div class="profile-link__row">
+              <a
+                id="profile-link-anchor"
+                class="profile-link__url"
+                href="#"
+                target="_blank"
+                rel="noopener"
+              ></a>
+              <button
+                id="profile-link-copy"
+                class="btn btn--white profile-link__copy"
+                type="button"
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div id="sheet-tripit" class="sheet__section" hidden>
           <h3>TripIt</h3>
           <p id="tripit-copy" class="sheet__status"></p>
@@ -553,7 +644,52 @@
           <button id="logout-btn" class="btn btn--ghost" type="button">
             Log out
           </button>
+          <button
+            id="sheet-save"
+            class="btn btn--primary"
+            type="button"
+            hidden
+          >
+            Save changes
+          </button>
         </div>
+      </div>
+    </div>
+
+    <div id="guestpw-backdrop" class="sheet-backdrop" hidden></div>
+    <div
+      id="guestpw-sheet"
+      class="sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="guestpw-title"
+      hidden
+    >
+      <div class="sheet__header">
+        <h2 id="guestpw-title">Password required</h2>
+        <button
+          id="guestpw-close"
+          class="icon-btn"
+          type="button"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="sheet__body">
+        <p id="guestpw-status" class="sheet__status"></p>
+        <form id="guestpw-form" class="sheet__section">
+          <label class="field">
+            <span class="field__label">Guest password</span>
+            <input
+              id="guestpw-input"
+              class="input"
+              type="password"
+              autocomplete="off"
+            />
+          </label>
+          <button class="btn" type="submit">View flight log</button>
+        </form>
       </div>
     </div>
 
@@ -867,10 +1003,10 @@
     <script src="/js/greatcircle.js"></script>
     <script src="/js/md5.min.js"></script>
     <script src="/js/flights.js"></script>
-    <script src="/js/map.js"></script>
+    <script src="/js/map.js?v=7"></script>
     <script src="/js/mapview.js"></script>
     <script src="ads-config.php"></script>
     <script src="ads.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=7"></script>
   </body>
 </html>

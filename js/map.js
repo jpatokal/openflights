@@ -51,6 +51,8 @@
         apid: "",
         count: "0",
         description: "",
+        profilePublic: "",
+        guestpwSet: false,
       },
       flightPairs: [],
       airports: [],
@@ -131,6 +133,11 @@
         apid: asText(stats.apid),
         count: asText(stats.count),
         description: asText(stats.description),
+        profilePublic: asText(stats.profile_public),
+        guestpwSet:
+          stats.guestpw_set === true ||
+          stats.guestpw_set === 1 ||
+          stats.guestpw_set === "1",
       },
       flightPairs: (data.flights || []).map(parseFlightPair),
       airports: (data.airports || []).map(parseAirport),

@@ -26,6 +26,7 @@
     STATS: "/php/stats.php",
     LOGIN: "/php/login.php",
     LOGOUT: "/php/logout.php",
+    SETTINGS: "/php/settings.php",
     AUTOCOMPLETE: "/php/autocomplete.php",
     SUBMIT: "/php/submit.php",
     TRIPIT_STATUS: "/php/tripit_status.php",
@@ -113,6 +114,7 @@
     mode: "demo", // 'demo' | 'user' | 'self'
     username: "",
     guestpw: "",
+    profileBaseline: "",
     // Elite level of the signed-in user and of the profile being viewed.
     // Codes: "" free, "S" silver, "G" gold, "P" platinum, "X" warning.
     selfElite: "",
@@ -264,6 +266,29 @@
     loginUsername: document.getElementById("login-username"),
     loginPassword: document.getElementById("login-password"),
     logoutBtn: document.getElementById("logout-btn"),
+    sheetProfile: document.getElementById("sheet-profile"),
+    profilePrivacy: Array.from(
+      document.querySelectorAll('input[name="profile-privacy"]')
+    ),
+    profileOptionGuests: document.getElementById("profile-option-guests"),
+    profileGuestsRadio: document.querySelector(
+      'input[name="profile-privacy"][value="guests"]'
+    ),
+    profileGuestsLock: document.getElementById("profile-guests-lock"),
+    profileGuestsNote: document.getElementById("profile-guests-note"),
+    profileGuestpwField: document.getElementById("profile-guestpw-field"),
+    profileGuestpw: document.getElementById("profile-guestpw"),
+    profileGuestpwHint: document.getElementById("profile-guestpw-hint"),
+    profileLink: document.getElementById("profile-link"),
+    profileLinkAnchor: document.getElementById("profile-link-anchor"),
+    profileLinkCopy: document.getElementById("profile-link-copy"),
+    sheetSave: document.getElementById("sheet-save"),
+    guestpwSheet: document.getElementById("guestpw-sheet"),
+    guestpwBackdrop: document.getElementById("guestpw-backdrop"),
+    guestpwStatus: document.getElementById("guestpw-status"),
+    guestpwForm: document.getElementById("guestpw-form"),
+    guestpwInput: document.getElementById("guestpw-input"),
+    guestpwClose: document.getElementById("guestpw-close"),
     donateBtn: document.getElementById("donate-btn"),
     sheetTripit: document.getElementById("sheet-tripit"),
     tripitCopy: document.getElementById("tripit-copy"),
@@ -453,6 +478,27 @@
     return stripHtml(text);
   }
 
+  // map.php returns the password prompt as HTML inside an Error; response.
+  // Detect it before parseError() strips the markup.
+  function isGuestPasswordError(text) {
+    return (
+      text.indexOf("Error;") === 0 &&
+      (text.indexOf("id='guestpw'") !== -1 || /password-protected/i.test(text))
+    );
+  }
+
+  // Read a shared profile link: /mobile/?user=NAME. This is the only entry point
+  // for viewing another user's flight log (no in-app search).
+  function applyUrlUser() {
+    const params = new URLSearchParams(window.location.search);
+    const user = (params.get("user") || "").trim();
+    if (user && user !== "0") {
+      state.mode = "user";
+      state.username = user;
+      state.guestpw = "";
+    }
+  }
+
   // Debug-only elite override for the headless suite. It is ignored unless the
   // app was loaded with ?mapdebug=1, so a normal visitor can never set it.
   function debugEliteOverride() {
@@ -491,9 +537,18 @@
       // openuid session that flights.php relies on.
       const mapParams = Object.assign({}, buildBaseParams(), { param: "true" });
       const mapText = await post(API.MAP, mapParams);
+      if (isGuestPasswordError(mapText)) {
+        const hadPassword = !!state.guestpw;
+        state.guestpw = "";
+        state.loading = false;
+        setLoading(false);
+        openGuestPasswordPrompt(hadPassword);
+        return;
+      }
       if (mapText.indexOf("Error;") === 0 || mapText.indexOf("Signup") === 0) {
         throw new Error(parseError(mapText));
       }
+      closeGuestPasswordPrompt();
 
       const mapData = OpenFlights.parseMap(mapText);
       state.data.mapStats = mapData.stats;
@@ -545,11 +600,13 @@
         state.selfElite = "";
       }
 
-      // Detailed flights are only revealed for "Open" profiles (or when we
-      // own the data). For "Public"/"Private" profiles the API does not
-      // expose the flight list, so skip it rather than showing demo data.
+      // Detailed flights are revealed for "Open" profiles, own data, and
+      // Private profiles unlocked with a valid guest password. Public profiles
+      // only expose the map and summary stats.
       state.canViewFlights =
-        state.mode !== "user" || mapData.stats.public === "O";
+        state.mode !== "user" ||
+        mapData.stats.public === "O" ||
+        (mapData.stats.public === "N" && !!state.guestpw);
 
       const [flightsText, statsText] = await Promise.all([
         state.canViewFlights
@@ -875,6 +932,15 @@
     if (!summary) {
       view.appendChild(el("div", { class: "empty", text: "Loading…" }));
       return;
+    }
+
+    if (state.mode === "user") {
+      view.appendChild(
+        el("div", {
+          class: "empty",
+          text: "Viewing " + state.username + "'s flight log (read-only).",
+        })
+      );
     }
 
     const stats = state.data.stats;
@@ -2879,6 +2945,11 @@
     return ELITE_TIERS[code] === true;
   }
 
+  // Guest passwords are a Gold/Platinum feature (matching legacy settings).
+  function isGoldPlus(code) {
+    return code === "G" || code === "P";
+  }
+
   function eliteChip(code) {
     const meta = ELITE_META[code];
     if (!meta) return null;
@@ -2897,8 +2968,13 @@
     document.body.classList.toggle("is-desktop-signed-out", !self);
     if (els.sidebarAccountStatus) {
       els.sidebarAccountStatus.hidden = self;
-      els.sidebarAccountStatus.textContent =
-        "Not signed in — showing demo data.";
+      if (state.mode === "user") {
+        els.sidebarAccountStatus.textContent =
+          "Viewing " + state.username + "'s flight log.";
+      } else {
+        els.sidebarAccountStatus.textContent =
+          "Not signed in — showing demo data.";
+      }
     }
     if (els.sidebarSignup) els.sidebarSignup.hidden = self;
     [els.sidebarAddFlight, els.sidebarImport].forEach(function (btn) {
@@ -3055,6 +3131,7 @@
   }
 
   function openSheet() {
+    if (els.profileGuestpw) els.profileGuestpw.value = "";
     renderSheetStatus();
     els.sheet.hidden = false;
     els.sheetBackdrop.hidden = false;
@@ -3084,6 +3161,31 @@
     els.sheetBackdrop.hidden = true;
   }
 
+  function openGuestPasswordPrompt(retry) {
+    if (!els.guestpwSheet) return;
+    els.guestpwStatus.textContent = retry
+      ? "Incorrect guest password. Try again."
+      : "This user's flight log is password-protected. Enter the guest password to view it.";
+    els.guestpwStatus.classList.toggle("is-error", !!retry);
+    els.guestpwInput.value = "";
+    els.guestpwSheet.hidden = false;
+    els.guestpwBackdrop.hidden = false;
+    els.guestpwInput.focus();
+  }
+
+  function closeGuestPasswordPrompt() {
+    if (!els.guestpwSheet) return;
+    els.guestpwSheet.hidden = true;
+    els.guestpwBackdrop.hidden = true;
+  }
+
+  function cancelGuestPasswordPrompt() {
+    closeGuestPasswordPrompt();
+    if (state.mode === "user") {
+      showError("This user's flights are password-protected.");
+    }
+  }
+
   function renderSheetStatus() {
     const loggedIn = state.mode === "self";
     els.sheetTitle.textContent = loggedIn ? "Account" : "Login";
@@ -3097,8 +3199,199 @@
     if (actions) actions.hidden = !loggedIn;
     els.donateBtn.hidden = !loggedIn || isEliteLevel(state.selfElite);
     renderSheetElite(loggedIn);
+    renderSheetProfile(loggedIn);
     renderTripitSection();
     if (loggedIn) ensureTripitStatus();
+  }
+
+  function selectedProfilePrivacy() {
+    const selected = els.profilePrivacy.find(function (input) {
+      return input.checked;
+    });
+    return selected ? selected.value : "";
+  }
+
+  function profileUrl() {
+    return (
+      "https://openflights.org/user/" + encodeURIComponent(state.username || "")
+    );
+  }
+
+  function updateProfileLink() {
+    if (!els.profileLink) return;
+    const selected = selectedProfilePrivacy();
+    const show = state.mode === "self" && !!selected && selected !== "private";
+    els.profileLink.hidden = !show;
+    if (!show) return;
+    const url = profileUrl();
+    els.profileLinkAnchor.href = url;
+    els.profileLinkAnchor.textContent = url.replace(/^https?:\/\//, "");
+  }
+
+  function syncProfileOptionState() {
+    if (!els.profileGuestpwField) return;
+    const gold = isGoldPlus(state.selfElite);
+    els.profileGuestpwField.hidden = !(
+      gold && selectedProfilePrivacy() === "guests"
+    );
+    updateProfileLink();
+  }
+
+  function fallbackCopy(text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    if (!ok) throw new Error("Copy failed");
+  }
+
+  async function copyProfileLink() {
+    const url = profileUrl();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        fallbackCopy(url);
+      }
+      toast("Profile link copied.");
+    } catch (e) {
+      try {
+        fallbackCopy(url);
+        toast("Profile link copied.");
+      } catch (e2) {
+        toast("Could not copy the profile link.");
+      }
+    }
+  }
+
+  function isProfileDirty() {
+    if (state.mode !== "self") return false;
+    const selected = selectedProfilePrivacy();
+    if (selected !== state.profileBaseline) return true;
+    return selected === "guests" && !!els.profileGuestpw.value;
+  }
+
+  function updateSheetActions() {
+    const dirty = isProfileDirty();
+    if (els.sheetSave) els.sheetSave.hidden = !dirty;
+    if (els.sheetDone) {
+      els.sheetDone.textContent = dirty ? "Cancel changes" : "Close";
+    }
+  }
+
+  function profileChanged() {
+    syncProfileOptionState();
+    updateSheetActions();
+  }
+
+  function renderSheetProfile(loggedIn) {
+    if (!els.sheetProfile) return;
+    els.sheetProfile.hidden = !loggedIn;
+    if (!loggedIn) {
+      state.profileBaseline = "";
+      updateSheetActions();
+      return;
+    }
+
+    const mapStats = state.data.mapStats || {};
+    const publicValue = mapStats.profilePublic || "";
+    let privacy = "";
+    if (publicValue === "N") {
+      privacy = mapStats.guestpwSet ? "guests" : "private";
+    } else if (publicValue === "Y") {
+      privacy = "public";
+    } else if (publicValue === "O") {
+      privacy = "open";
+    }
+    state.profileBaseline = privacy;
+    els.profilePrivacy.forEach(function (input) {
+      input.checked = input.value === privacy;
+    });
+
+    const gold = isGoldPlus(state.selfElite);
+    if (els.profileGuestsRadio) els.profileGuestsRadio.disabled = !gold;
+    if (els.profileOptionGuests) {
+      els.profileOptionGuests.classList.toggle("is-locked", !gold);
+    }
+    if (els.profileGuestsLock) els.profileGuestsLock.hidden = gold;
+    if (els.profileGuestsNote) els.profileGuestsNote.hidden = gold;
+
+    const guestpwSet = !!mapStats.guestpwSet;
+    if (els.profileGuestpwHint) {
+      els.profileGuestpwHint.textContent = guestpwSet
+        ? "A guest password is set. Leave this empty to keep it, or enter a new one to replace it."
+        : "Visitors will need this password to view your flight log.";
+    }
+    syncProfileOptionState();
+    updateSheetActions();
+  }
+
+  async function saveProfileVisibility() {
+    if (state.mode !== "self") return;
+    const selected = selectedProfilePrivacy();
+    if (!selected) {
+      toast("Choose a profile visibility.");
+      return;
+    }
+
+    const mapStats = state.data.mapStats || {};
+    const params = { type: "EDIT" };
+    if (selected === "guests") {
+      params.privacy = "N";
+      if (!isGoldPlus(state.selfElite)) {
+        if (!mapStats.guestpwSet) {
+          toast("Guest passwords are a Gold Elite feature.");
+          return;
+        }
+        // Keep the existing guest password for an account that still has one.
+      } else if (els.profileGuestpw.value) {
+        params.guestpw = MD5(
+          els.profileGuestpw.value + state.username.toLowerCase()
+        );
+      } else if (!mapStats.guestpwSet) {
+        toast("Enter a guest password.");
+        els.profileGuestpw.focus();
+        return;
+      }
+    } else if (selected === "private") {
+      params.privacy = "N";
+      params.guestpw = "";
+    } else if (selected === "public") {
+      params.privacy = "Y";
+      params.guestpw = "";
+    } else if (selected === "open") {
+      params.privacy = "O";
+      params.guestpw = "";
+    } else {
+      toast("Choose a profile visibility.");
+      return;
+    }
+
+    els.sheetSave.disabled = true;
+    let text = "";
+    try {
+      text = await post(API.SETTINGS, params);
+    } catch (e) {
+      els.sheetSave.disabled = false;
+      toast("Could not save profile visibility.");
+      return;
+    }
+    els.sheetSave.disabled = false;
+
+    if (text.indexOf("2;") === 0) {
+      els.profileGuestpw.value = "";
+      state.profileBaseline = selected;
+      closeSheet();
+      toast("Profile visibility updated.");
+      await loadAll();
+    } else {
+      toast(parseError(text));
+    }
   }
 
   // Larger version of the header badge, shown in the account sheet. The bar
@@ -3914,8 +4207,34 @@
 
     els.userChip.addEventListener("click", openSheet);
     els.sheetClose.addEventListener("click", closeSheet);
-    els.sheetDone.addEventListener("click", closeSheet);
+    els.sheetDone.addEventListener("click", function () {
+      if (state.mode === "self") {
+        els.profileGuestpw.value = "";
+        renderSheetProfile(true);
+      }
+      closeSheet();
+    });
     els.sheetBackdrop.addEventListener("click", closeSheet);
+    els.sheetSave.addEventListener("click", saveProfileVisibility);
+    els.profileLinkCopy.addEventListener("click", copyProfileLink);
+    els.profilePrivacy.forEach(function (input) {
+      input.addEventListener("change", profileChanged);
+    });
+    els.profileGuestpw.addEventListener("input", profileChanged);
+
+    els.guestpwClose.addEventListener("click", cancelGuestPasswordPrompt);
+    els.guestpwBackdrop.addEventListener("click", cancelGuestPasswordPrompt);
+    els.guestpwForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const value = els.guestpwInput.value;
+      if (!value) {
+        toast("Enter the guest password.");
+        return;
+      }
+      state.guestpw = MD5(value + state.username.toLowerCase());
+      closeGuestPasswordPrompt();
+      await loadAll();
+    });
 
     els.tripitConnect.addEventListener("click", connectTripit);
     els.tripitOpen.addEventListener("click", openTripitSheet);
@@ -4101,6 +4420,7 @@
   }
 
   async function init() {
+    applyUrlUser();
     wireEvents();
     syncFlightSortControls();
     // The map is the default tab; show it first so it initialises against a
