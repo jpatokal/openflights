@@ -54,6 +54,22 @@ if (!$uid || empty($uid)) {
     }
 }
 
+/**
+ * Format a value as a CSV field: quote it if it contains a delimiter, quote or
+ * line break, and double any quotes inside it.
+ *
+ * @param $value string|int|null
+ * @param $alwaysQuote bool Quote the field even if it does not need it
+ * @return string
+ */
+function csvField($value, $alwaysQuote = false) {
+    $value = (string)$value;
+    if (!$alwaysQuote && strpbrk($value, "\",\r\n") === false) {
+        return $value;
+    }
+    return '"' . str_replace('"', '""', $value) . '"';
+}
+
 $params = [];
 $route = false;
 
@@ -188,16 +204,13 @@ foreach ($sth as $row) {
     $al_code = format_alcode($row["al_iata"], $row["al_icao"], $row["mode"]);
 
     if ($export == "export" || $export == "backup") {
-        $note = "\"$note\"";
         $src_time = $row["src_time"]
             // Pad time with space if it's known
             ? " " . $row["src_time"]
             : "";
 
-        $rows[] = sprintf(
-            "%s%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
-            $row["src_date"],
-            $src_time,
+        $fields = [
+            $row["src_date"] . $src_time,
             $src_code,
             $dst_code,
             $row["code"],
@@ -211,12 +224,15 @@ foreach ($sth as $row) {
             $row["name"],
             $row["registration"],
             $row["trid"],
-            $note,
             $src_apid,
             $dst_apid,
             $row["alid"],
             $row["plid"]
-        );
+        ];
+        $fields = array_map('csvField', $fields);
+        // The note has always been quoted, keep that for existing consumers
+        array_splice($fields, 14, 0, [csvField($note, true)]);
+        $rows[] = implode(",", $fields);
 
         continue;
     }
