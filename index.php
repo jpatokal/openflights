@@ -361,7 +361,7 @@ require_once "./php/site.php";
   <td colspan=2><span id="input_status"></span></td>
 
 </tr><tr>
-  <td><label for="note"<?php echo _("Note"); ?></label></td>
+  <td><label for="note"><?php echo _("Note"); ?></label></td>
   <td colspan=2>
     <input type="text" name="note" id="note" size="60" tabindex="21" class="hint2Textbox" placeholder="" onChange="JavaScript:markAsChanged();">
   </td>
@@ -447,7 +447,7 @@ for ($row = 1; $row <= 4; $row++) {
           _("Enter city name or airport code")
       );
       printf(
-          "<input type='hidden' name='dst_ap1%s' id='dst_ap%sid'/>\n",
+          "<input type='hidden' name='dst_ap%sid' id='dst_ap%sid'/>\n",
           $row,
           $row
       );
@@ -464,10 +464,11 @@ for ($row = 1; $row <= 4; $row++) {
           _("Enter airline name or code")
       );
       printf(
-          "<input type='hidden' name='airline%sid' id='airline%sid'/><img src='/img/icon_airline.png' title='%s' height=17 width=17 onclick='JavaScript:popNewAirline(\"airline1\")'/ style='margin-right: 5px'/></td>\n",
+          "<input type='hidden' name='airline%sid' id='airline%sid'/><img src='/img/icon_airline.png' title='%s' height=17 width=17 onclick='JavaScript:popNewAirline(\"airline%s\")' style='margin-right: 5px'/></td>\n",
           $row,
           $row,
-          _("Airline search")
+          _("Airline search"),
+          $row
       );
       printf(
           "<td><input type='text' name='src_date%s' id='src_date%s' size='11' class='date' tabindex='1%s4' onChange='JavaScript:markAsChanged()';/><img src='/img/scw.gif' height='15' width='16' onclick='scwShow(scwID(\"src_date%s\"),event); markAsChanged();' style='margin-left: 5px'/></td></tr>\n",
