@@ -370,6 +370,15 @@ module.exports = [
       h.assert(match, "first card shows a route");
       const code = match[2];
 
+      // The list is filtered a moment after the last keystroke. A term that
+      // matches nothing empties it, which shows that the filter has run.
+      await h.setInputValue(page, "#flight-search", "zzqq no such flight");
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("#flight-list .flight-card").length === 0,
+        { timeout: 10000 }
+      );
+
       await h.setInputValue(page, "#flight-search", code);
       await page.waitForFunction(
         () => document.querySelectorAll("#flight-list .flight-card").length > 0,

@@ -1069,7 +1069,21 @@
     return v;
   }
 
+  // The search text of a flight is built once and kept for as long as the
+  // flight object lives (a reload parses new objects), instead of being rebuilt
+  // for every flight on every keystroke.
+  const searchKeys = new WeakMap();
+
   function flightSearchKey(f) {
+    let key = searchKeys.get(f);
+    if (key === undefined) {
+      key = buildFlightSearchKey(f);
+      searchKeys.set(f, key);
+    }
+    return key;
+  }
+
+  function buildFlightSearchKey(f) {
     return [
       f.srcCode,
       f.dstCode,
@@ -4084,9 +4098,13 @@
       closeAirportPopup(true);
     });
 
+    // Rebuilding the list is the expensive part with thousands of flights, so
+    // wait for a short pause in typing rather than doing it per keystroke.
+    let searchTimer = null;
     els.flightSearch.addEventListener("input", function () {
       state.flightsQuery = els.flightSearch.value;
-      renderFlightList();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderFlightList, 150);
     });
     els.flightSort.addEventListener("change", function () {
       applyFlightSort(els.flightSort.value, state.flightSortDir);
