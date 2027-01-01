@@ -154,6 +154,11 @@ function check_airport($dbh, $code, $name) {
             break;
 
         default:
+            // Nothing to match against: the search below would become
+            // LIKE '%' and "match" an arbitrary airport
+            if ((string)$name === "") {
+                return [null, $code, "#faa"];
+            }
             $params = [$name . '%'];
             $sql .= "name LIKE ?";
             break;
