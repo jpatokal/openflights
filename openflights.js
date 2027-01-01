@@ -1053,35 +1053,37 @@ function onAirportUnselect(airport) {
  * @param param
  */
 function xmlhttpPost(strURL, id, param) {
-  var self = this;
   var query = "";
 
   if (!initializing) {
     closeNews();
   }
 
-  // Won't support ancient IE. Chances are they can't load the site anyway...
-  self.xmlHttpReq = new XMLHttpRequest();
-  self.xmlHttpReq.open("POST", strURL, true);
-  self.xmlHttpReq.setRequestHeader(
+  // One request object per call. This used to be stored on `this`, which is the
+  // window here, so all calls shared a single object: when two requests
+  // overlapped, the first one's handler looked at the second request and its
+  // response was dropped or parsed as the wrong type.
+  const xmlHttpReq = new XMLHttpRequest();
+  xmlHttpReq.open("POST", strURL, true);
+  xmlHttpReq.setRequestHeader(
     "Content-Type",
     "application/x-www-form-urlencoded"
   );
-  self.xmlHttpReq.onreadystatechange = function () {
+  xmlHttpReq.onreadystatechange = function () {
     // 4 means "request finished and response is ready"
-    if (self.xmlHttpReq.readyState != 4) {
+    if (xmlHttpReq.readyState != 4) {
       return;
     }
     // TODO: Localised response? But also, probably just "Not logged in, aborting" based on usages
-    if (self.xmlHttpReq.responseText.substring(0, 13) == "Not logged in") {
-      logout(self.xmlHttpReq.responseText);
+    if (xmlHttpReq.responseText.substring(0, 13) == "Not logged in") {
+      logout(xmlHttpReq.responseText);
       return;
     }
     if (strURL == URL_FLIGHTS) {
       switch (param) {
         case "COPY":
         case "EDIT":
-          editFlight(self.xmlHttpReq.responseText, param);
+          editFlight(xmlHttpReq.responseText, param);
           break;
 
         case "RELOAD":
@@ -1091,12 +1093,12 @@ function xmlhttpPost(strURL, id, param) {
 
         case "MAP":
         default:
-          listFlights(self.xmlHttpReq.responseText, unescape(param), id);
+          listFlights(xmlHttpReq.responseText, unescape(param), id);
           break;
       }
       showLoadingAnimation(false);
     } else if (strURL == URL_GETCODE) {
-      const resp = JSON.parse(self.xmlHttpReq.responseText);
+      const resp = JSON.parse(xmlHttpReq.responseText);
       var cols;
       // Hack the old format back in (for now)
       if (resp.length) {
@@ -1167,11 +1169,11 @@ function xmlhttpPost(strURL, id, param) {
           break;
       }
     } else if (strURL == URL_LOGIN) {
-      login(self.xmlHttpReq.responseText, param);
+      login(xmlHttpReq.responseText, param);
     } else if (strURL == URL_LOGOUT) {
-      logout(self.xmlHttpReq.responseText);
+      logout(xmlHttpReq.responseText);
     } else if (strURL == URL_MAP || strURL == URL_ROUTES) {
-      var str = self.xmlHttpReq.responseText;
+      var str = xmlHttpReq.responseText;
       // TODO: Localise
       if (str.substring(0, 6) == "Signup") {
         window.location = "/html/settings?new=yes&vbulletin=true";
@@ -1218,13 +1220,13 @@ function xmlhttpPost(strURL, id, param) {
         }
       }
     } else if (strURL == URL_STATS) {
-      showStats(self.xmlHttpReq.responseText);
+      showStats(xmlHttpReq.responseText);
       showLoadingAnimation(false);
     } else if (strURL == URL_TOP10) {
-      showTop10(self.xmlHttpReq.responseText);
+      showTop10(xmlHttpReq.responseText);
       showLoadingAnimation(false);
     } else if (strURL == URL_SUBMIT) {
-      var result = self.xmlHttpReq.responseText.split(";"),
+      var result = xmlHttpReq.responseText.split(";"),
         code = result[0],
         text = result[1];
       if (getCurrentPane() == "multiinput") {
@@ -1597,7 +1599,7 @@ function xmlhttpPost(strURL, id, param) {
       }
   }
   // alert(strURL + ":" + query);
-  self.xmlHttpReq.send(query);
+  xmlHttpReq.send(query);
 }
 
 /**
