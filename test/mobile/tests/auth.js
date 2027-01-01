@@ -716,6 +716,9 @@ module.exports = [
   {
     name: "logout: returns to demo mode",
     async run({ page }) {
+      // Stand in for the password typed at login, which stays in the hidden
+      // form unless the page was reloaded in between.
+      await page.$eval("#login-password", (el) => (el.value = "leftover"));
       await h.logout(page);
       h.assertEqual(
         await page.$eval("#user-chip", (el) => el.textContent.trim()),
@@ -731,6 +734,12 @@ module.exports = [
       h.assert(
         await page.$eval("#add-flight", (el) => el.hidden),
         "FAB hidden after logout"
+      );
+      // The login form is shown again now; it must not still hold the password.
+      h.assertEqual(
+        await page.$eval("#login-password", (el) => el.value),
+        "",
+        "password field after logout"
       );
     },
   },

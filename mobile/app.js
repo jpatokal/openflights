@@ -3808,6 +3808,8 @@
       els.carrierSelect.value = "0";
       els.modeSelect.value = "0";
       els.classSelect.value = "0";
+      // Don't keep the password in the (hidden) form once it has been used.
+      els.loginPassword.value = "";
       closeSheet();
       resetTripitState();
       toast("Logged in as " + state.username + ".");
@@ -3843,6 +3845,8 @@
     state.airportFilter = null;
     els.yearSelect.value = "0";
     els.classSelect.value = "0";
+    // The next person to use this device must not find the form filled in.
+    els.loginForm.reset();
     closeSheet();
     resetTripitState();
     toast("Logged out.");
