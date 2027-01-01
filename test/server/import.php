@@ -100,6 +100,27 @@ class ImportCSVFromOldExportWithLoneQuoteTest extends WebTestCase {
 }
 
 /**
+ * A file with an unusable row must import nothing, not the rows before it
+ */
+class ImportCSVWithBadRowImportsNothingTest extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        cleanup();
+
+        $result = login($this);
+        $this->assertEqual($result->status, "1");
+
+        upload_fixture($this, "of-bad-airport.csv", "CSV");
+        $this->assertText("Nothing was imported");
+        $this->assertNoText("Flights successfully imported");
+
+        $flights = json_decode($this->post($webroot . "php/flights.php", []), true);
+        $this->assertCount(0, $flights);
+    }
+}
+
+/**
  * A row may stop at the last cell it has a value for, and a file may hold blank lines
  * and rows of nothing but commas, as a spreadsheet writes an empty row.
  * A row without an airline gets none, instead of whichever airline a search for "" finds.
@@ -122,6 +143,64 @@ class ImportCSVWithShortRowsAndBlankLinesTest extends WebTestCase {
         $this->assertEquals(-1, $alids[0], "No airline for the row without one");
         $this->assertNotEquals(-1, $alids[1]);
         $this->assertEquals($alids[1], $alids[2], "The same airline by flight number and by name");
+    }
+}
+
+/**
+ * A plane type that is new to the database and used by several rows is added
+ * once, and every row is imported
+ */
+class ImportCSVWithRepeatedNewPlaneTest extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        cleanup();
+        $dbh = db_connect();
+        $dbh->exec("DELETE FROM planes WHERE name LIKE 'AutoTest Jet%'");
+
+        $result = login($this);
+        $this->assertEqual($result->status, "1");
+
+        upload_fixture($this, "of-repeated-new-plane.csv", "CSV");
+        $this->assertText("Flights successfully imported");
+
+        $flights = json_decode($this->post($webroot . "php/flights.php", []), true);
+        $this->assertCount(3, $flights, "One flight per row");
+        $sth = $dbh->query("SELECT COUNT(*) FROM planes WHERE name LIKE 'AutoTest Jet%'");
+        $this->assertEquals(2, $sth->fetchColumn(), "Each new plane added once");
+
+        $dbh->exec("DELETE FROM planes WHERE name LIKE 'AutoTest Jet%'");
+    }
+}
+
+/**
+ * If the database refuses a row, the rows of the same file that were already
+ * added are taken out again
+ */
+class ImportCSVRefusedByDatabaseImportsNothingTest extends WebTestCase {
+    public function test() {
+        global $webroot;
+
+        $dbh = db_connect();
+        if (strpos($dbh->query("SELECT @@sql_mode")->fetchColumn(), "STRICT") === false) {
+            $this->markTestSkipped("Needs a strict SQL mode: otherwise the database accepts these rows");
+        }
+
+        // The second row's plane name is longer than planes.name can hold, or its duration is not a time
+        foreach (["of-db-refuses.csv", "of-bad-duration.csv"] as $fixture) {
+            cleanup();
+            $dbh->exec("DELETE FROM planes WHERE name LIKE 'AutoTest Jet%'");
+
+            $result = login($this);
+            $this->assertEqual($result->status, "1");
+
+            upload_fixture($this, $fixture, "CSV");
+            $this->assertText("Nothing was imported");
+            $this->assertNoText("Flights successfully imported");
+
+            $flights = json_decode($this->post($webroot . "php/flights.php", []), true);
+            $this->assertCount(0, $flights, "The first row of " . $fixture . " is not left behind");
+        }
     }
 }
 

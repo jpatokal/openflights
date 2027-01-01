@@ -1,0 +1,5 @@
+Date,From,To,Flight_Number,Airline,Distance,Duration
+2001-01-01,OSL,SVG,DY001,Norwegian Air Shuttle
+2001-01-02,OSL,SVG,DY002,Norwegian Air Shuttle
+2001-01-03,,SVG,DY003,Norwegian Air Shuttle
+2001-01-04,OSL,SVG,DY004,Norwegian Air Shuttle

@@ -1,0 +1,3 @@
+Date,From,To,Flight_Number,Airline,Distance,Duration,Seat,Seat_Type,Class,Reason,Plane,Registration,Trip,Note,From_OID,To_OID,Airline_OID,Plane_OID
+2001-01-01 08:30:00,OSL,SVG,DY001,Norwegian Air Shuttle,208,0:54,,,Y,L,,,,,,,,
+2001-01-02 08:30:00,SVG,OSL,DY002,Norwegian Air Shuttle,208,0:54,,,Y,L,AutoTest Jet 99999999999999999999999999999999999999999999999999999999999999999999999999999999,,,,,,,
