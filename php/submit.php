@@ -123,13 +123,16 @@ SQL;
             }
 
             // If either the distance or duration is missing, try to calculate it by airports.
-            if (!$duration || !$distance) {
+            // Use per-row values: with multiple rows, each has its own pair of airports.
+            $row_duration = $duration;
+            $row_distance = $distance;
+            if (!$row_duration || !$row_distance) {
                 list($calc_distance, $calc_duration) = gcDistance($dbh, $src_apid, $dst_apid);
-                if (!$duration) {
-                    $duration = $calc_duration;
+                if (!$row_duration) {
+                    $row_duration = $calc_duration;
                 }
-                if (!$distance) {
-                    $distance = $calc_distance;
+                if (!$row_distance) {
+                    $row_distance = $calc_distance;
                 }
             }
 
@@ -140,7 +143,7 @@ SQL;
             }
             $success = $sth->execute(
                 [
-                    $uid, $src_apid, $src_date, $src_time, $dst_apid, $duration, $distance, $registration,
+                    $uid, $src_apid, $src_date, $src_time, $dst_apid, $row_duration, $row_distance, $registration,
                     $number, $seat, $seat_type, $class, $reason, $note, $plid, $alid,
                     $trid, $opp, $mode
                 ]
