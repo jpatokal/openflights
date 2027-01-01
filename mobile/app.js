@@ -483,8 +483,31 @@
     return p;
   }
 
-  async function loadAll() {
-    if (state.loading) return;
+  // Only one load runs at a time. A call made while one is running is not
+  // dropped: it marks the running load as stale, and a fresh one follows it.
+  // Callers changed the filters, the login or the data before calling, so
+  // ignoring them would leave the map, list and stats out of step. Every caller
+  // gets a promise that settles once the data reflects their call.
+  let loadPromise = null;
+  let reloadPending = false;
+
+  function loadAll() {
+    if (loadPromise) {
+      reloadPending = true;
+      return loadPromise;
+    }
+    loadPromise = (async function () {
+      do {
+        reloadPending = false;
+        await loadOnce();
+      } while (reloadPending);
+    })().finally(function () {
+      loadPromise = null;
+    });
+    return loadPromise;
+  }
+
+  async function loadOnce() {
     state.loading = true;
     setLoading(true);
     try {
@@ -492,6 +515,10 @@
       // openuid session that flights.php relies on.
       const mapParams = Object.assign({}, buildBaseParams(), { param: "true" });
       const mapText = await post(API.MAP, mapParams);
+      // Superseded while waiting: this response describes filters or a login
+      // that no longer apply, so leave the state alone and let the next run
+      // fetch everything again.
+      if (reloadPending) return;
       if (mapText.indexOf("Error;") === 0 || mapText.indexOf("Signup") === 0) {
         throw new Error(parseError(mapText));
       }
@@ -558,6 +585,7 @@
           : Promise.resolve(""),
         post(API.STATS, buildBaseParams()),
       ]);
+      if (reloadPending) return;
 
       state.data.flights = state.canViewFlights
         ? OpenFlights.parseFlights(flightsText)
@@ -595,7 +623,7 @@
 
     if (!yearValid || !carrierValid || !modeValid || !classValid) {
       // Reload now that a stale filter has been cleared.
-      loadAll();
+      reloadPending = true;
     }
   }
 
