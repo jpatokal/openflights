@@ -3001,9 +3001,24 @@ function editFlight(str, param) {
   }
   form.seat.value = flight.seat;
 
+  // selectAirport and selectAirline write into whichever field the input
+  // toggles point at, and the toggles are left wherever the previous flight or
+  // a map click put them. Point them at the right field explicitly, and start
+  // from empty fields so that an airport or airline that is not on the current
+  // map leaves a blank instead of the previous flight's value.
+  var fields = ["src_ap", "dst_ap", "airline"];
+  for (var f = 0; f < fields.length; f++) {
+    $(fields[f]).value = "";
+    $(fields[f] + "id").value = 0;
+  }
+  unmarkAirports();
+
   // Don't recalc distance/duration yet
+  input_toggle = "src_ap";
   selectAirport(flight.srcApid, true, true); // sets src_ap, src_apid
+  input_toggle = "dst_ap";
   selectAirport(flight.dstApid, true, true); // sets dst_ap, dst_apid
+  input_al_toggle = "airline";
   selectAirline(flight.alid, true); // sets airline, airlineid
 
   selectInSelect(inputform.seat_type, flight.seatType);
