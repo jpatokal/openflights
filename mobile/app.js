@@ -1280,20 +1280,19 @@
     applyFlightSort(key, dir);
   }
 
+  // Whether a flight departs from or arrives at the airport of an airport filter
+  function flightAtAirport(f, filter) {
+    if (filter.apid) {
+      return f.srcApid === filter.apid || f.dstApid === filter.apid;
+    }
+    return f.srcCode === filter.code || f.dstCode === filter.code;
+  }
+
   function getFilteredFlights() {
     let list = state.data.flights.slice();
     if (state.airportFilter) {
       list = list.filter(function (f) {
-        if (state.airportFilter.apid) {
-          return (
-            f.srcApid === state.airportFilter.apid ||
-            f.dstApid === state.airportFilter.apid
-          );
-        }
-        return (
-          f.srcCode === state.airportFilter.code ||
-          f.dstCode === state.airportFilter.code
-        );
+        return flightAtAirport(f, state.airportFilter);
       });
     }
     const q = state.flightsQuery.trim().toLowerCase();
@@ -2686,7 +2685,17 @@
     if (/^[12];/.test(text || "")) {
       closeFlightEditor();
       toast(state.editor.fid ? "Flight updated." : "Flight added.");
-      state.airportFilter = null;
+      // Stay on the airport the user was looking at, unless the saved flight
+      // no longer touches it: then it would vanish from the list unexplained.
+      const filter = state.airportFilter;
+      const stillMatches =
+        filter &&
+        (filter.apid
+          ? String(filter.apid) === String(params.src_apid) ||
+            String(filter.apid) === String(params.dst_apid)
+          : filter.code === state.editor.srcCode ||
+            filter.code === state.editor.dstCode);
+      if (!stillMatches) state.airportFilter = null;
       await loadAll();
     } else {
       showEditorError(parseError(text) || "Could not save.");
