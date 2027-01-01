@@ -13,11 +13,13 @@ if ($export) {
     header("Content-disposition: attachment; filename=\"openflights-$export-" . date("Y-m-d-Hi") . ".csv\"");
 
     // apply filters to "export" but not "backup"
+    $apid = "";
+    $trid = null;
+    $alid = null;
     if ($export == "export") {
-        $trid = $_GET["trid"];
-        $alid = $_GET["alid"];
-        $year = $_GET["year"];
-        $apid = $_GET["id"];
+        $trid = $_GET["trid"] ?? null;
+        $alid = $_GET["alid"] ?? null;
+        $apid = $_GET["id"] ?? "";
     }
     $fid = false;
 } else {
@@ -116,7 +118,8 @@ SQL;
 
 // Add filters, if any
 if ($export != "backup" && !$route) {
-    $sql .= getFilterString($dbh, $_POST);
+    // Exports are plain GET downloads, so their filters arrive in the query string.
+    $sql .= getFilterString($dbh, $export ? $_GET : $_POST);
 }
 
 if ($fid && $fid != "0") {

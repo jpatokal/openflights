@@ -107,6 +107,36 @@ class ExportAirlineToCSVCase extends WebTestCase {
 }
 
 /**
+ * "Export" applies the current filter, which arrives in the query string.
+ */
+class ExportAppliesFilterCase extends WebTestCase {
+    public function test() {
+        global $webroot, $flight2;
+
+        assert_login($this);
+
+        $countRows = function ($csv) {
+            // Drop the header row and any trailing blank line
+            return count(array_filter(preg_split('/\r\n|\n/', trim($csv)))) - 1;
+        };
+        $year = substr($flight2["src_date"], 0, 4);
+
+        $all = $this->get($webroot . "php/flights.php", ["export" => "export"]);
+        $this->assertGreaterThan(0, $countRows($all), "Unfiltered export has flights");
+
+        $match = $this->get($webroot . "php/flights.php", ["export" => "export", "year" => $year]);
+        $this->assertGreaterThan(0, $countRows($match), "Export for a year with flights has flights");
+
+        $none = $this->get($webroot . "php/flights.php", ["export" => "export", "year" => "1901"]);
+        $this->assertSame(0, $countRows($none), "Export for a year without flights is empty");
+
+        // Backups always contain everything
+        $backup = $this->get($webroot . "php/flights.php", ["export" => "backup", "year" => "1901"]);
+        $this->assertSame($countRows($all), $countRows($backup), "Backup ignores the filter");
+    }
+}
+
+/**
  * The default flights response is JSON, not tab-separated text.
  */
 class FlightsJsonDemoCase extends WebTestCase {
