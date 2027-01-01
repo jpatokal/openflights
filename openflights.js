@@ -4655,7 +4655,7 @@ function clearFilter(refresh_all) {
   var form = document.forms["filterform"];
 
   // Do not allow trip filter to be cleared if it's set in URL
-  if (form.Trips && parseUrl()[0] == "trip") {
+  if (form.Trips && parseUrl()[0] != "trip") {
     form.Trips.selectedIndex = 0;
   }
   form.Years.selectedIndex = 0;
