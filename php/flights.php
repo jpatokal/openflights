@@ -40,7 +40,9 @@ $units = $_SESSION["units"];
 
 // Viewing another user's flight log takes precedence over the session user,
 // otherwise a logged-in visitor could see their own flights by mistake.
-if ($user && $user != "0") {
+// Route lists are nobody's flights, so they don't depend on the profile.
+$isRouteList = in_array(substr((string)$apid, 0, 1), ["R", "L"]);
+if ($user && $user != "0" && !$isRouteList) {
     $sth = $dbh->prepare(
         "SELECT uid, public, IF(guestpw = ?, 'Y', 'N') AS pwmatch FROM users WHERE name = ?"
     );
@@ -78,6 +80,20 @@ if (!$uid || empty($uid)) {
     ) {
         // default to demo mode if not
         $uid = $OF_DEMO_UID;
+    }
+} elseif (!$export && !$isRouteList && (!$user || $user == "0") && $trid && $trid != "0" && $trid != "null") {
+    // Logged in, and looking at a trip. A trip page names the trip, not its
+    // owner, so look the owner up as map.php does.
+    $sth = $dbh->prepare("SELECT uid, public FROM trips WHERE trid = ?");
+    $sth->execute([$trid]);
+    $row = $sth->fetch();
+    if ($row && $row["uid"] != $uid) {
+        if ($row["public"] != "O") {
+            // Only open trips show their flight details
+            echo json_encode([]);
+            exit;
+        }
+        $uid = $row["uid"];
     }
 }
 
