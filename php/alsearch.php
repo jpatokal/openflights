@@ -19,7 +19,7 @@ if (!$mode || $mode == 'F') {
     $callsign = "";
 }
 $country = $_POST["country"] ?? null;
-$offset = $_POST["offset"] ?? 0;
+$offset = max(0, intval($_POST["offset"] ?? 0));
 $active = $_POST["active"] ?? null;
 $iatafilter = $_POST["iatafilter"] ?? null;
 $action = $_POST["action"] ?? null;
@@ -226,10 +226,6 @@ if ($active != "") {
 if ($mode == "F" && $iatafilter != "false") {
     $filters[] = "iata NOT IN ('', 'N/A')";
 }
-if (!$offset || !is_int($offset)) {
-    $offset = 0;
-}
-
 $sql = "SELECT * FROM airlines WHERE "  . implode(" AND ", $filters) . " ORDER BY name";
 
 $sth = $dbh->prepare($sql . " LIMIT 10 OFFSET " . $offset);
