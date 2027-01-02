@@ -12,6 +12,8 @@ class SuccessfulLoginTest extends WebTestCase {
         $result = login($this);
         $this->assertEqual($result->status, "1");
         $this->assertEqual($result->name, $settings['name']);
+        // The desktop map opens a Gold or Platinum member's chosen panel from this
+        $this->assertTrue(property_exists($result, "startpane"), "login returns the start panel");
 
         // The login cookie is persistent and hardened per current practice.
         $cookie = $this->lastHeader("Set-Cookie");

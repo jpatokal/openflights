@@ -1077,6 +1077,11 @@ function xmlhttpPost(strURL, id, param) {
       logout(self.xmlHttpReq.responseText);
       return;
     }
+    if (id == "STARTPANE" && paneStack.length > 1) {
+      // Something else was opened in the meantime: don't cover it
+      showLoadingAnimation(false);
+      return;
+    }
     if (strURL == URL_FLIGHTS) {
       switch (param) {
         case "COPY":
@@ -1215,6 +1220,10 @@ function xmlhttpPost(strURL, id, param) {
         // Map now completely drawn for the first time
         if (initializing) {
           initializing = false;
+        }
+        // Only now: a request sent while the map is loading would overlap it
+        if (strURL == URL_MAP && startPane) {
+          openStartPane();
         }
       }
     } else if (strURL == URL_STATS) {
@@ -4210,6 +4219,12 @@ function login(str, param) {
           $(getCurrentPane()).style.display = "none";
           $("help").style.display = "inline";
           paneStack[0] = "help";
+          // Their choice comes from login.php, or from the page when the
+          // session was already open
+          startPane =
+            "startpane" in result
+              ? result["startpane"]
+              : document.body.getAttribute("data-start-pane");
           break;
       }
 
@@ -4259,6 +4274,7 @@ function login(str, param) {
 
 function logout(str) {
   logged_in = false;
+  startPane = "";
   $("loginstatus").innerHTML =
     "<b>" + gt.gettext("You have been logged out.") + "</b>";
   $("stats").innerHTML = "<i>" + gt.gettext("Loading") + "</i>";
@@ -4276,6 +4292,36 @@ function logout(str) {
   document.forms["login"].name.value = "";
   document.forms["login"].pw.value = "";
   document.forms["login"].name.focus();
+}
+
+// Panel a Gold or Platinum member wants opened once the map has loaded
+var startPane = "";
+
+/**
+ * Open the panel a Gold or Platinum member picked in Settings (Analyze or
+ * Top 10) on top of Help, which stays the default.
+ */
+function openStartPane() {
+  var pane = startPane;
+  startPane = "";
+  // Nothing to analyze or rank yet, or somebody's shared profile or trip is
+  // on the map: the choice is for the member's own map
+  if (flightTotal == "0" || filter_user != "0" || filter_trid != 0) {
+    return;
+  }
+  // Already opened something while the map was loading: don't cover it
+  if (paneStack.length > 1) {
+    return;
+  }
+  switch (pane) {
+    case "A":
+      xmlhttpPost(URL_STATS, "STARTPANE");
+      break;
+
+    case "T":
+      xmlhttpPost(URL_TOP10, "STARTPANE", "mode=F&limit=10");
+      break;
+  }
 }
 
 /**

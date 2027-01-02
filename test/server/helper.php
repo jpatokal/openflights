@@ -102,3 +102,37 @@ class FileUrlWithDateTest extends UnitTestCase {
         $this->assertEqual("$test_filename?version=$expected_date", fileUrlWithDate($test_filename));
     }
 }
+
+/**
+ * Only Gold and Platinum members get a start panel, and only a known one.
+ */
+class GetStartPaneTest extends UnitTestCase {
+    public function test() {
+        $dbh = db_connect();
+        $name = "StartPaneUser";
+        $sth = $dbh->prepare("INSERT INTO users(name, password) VALUES(?, ?)");
+        $sth->execute([$name, md5("unused" . $name)]);
+        $uid = $dbh->lastInsertId();
+        $set = $dbh->prepare("UPDATE users SET elite = ?, startpane = ? WHERE uid = ?");
+
+        try {
+            $this->assertSame("", getStartPane($dbh, null), "signed out");
+            $this->assertSame("", getStartPane($dbh, 2147483647), "no such user");
+
+            $expected = [
+                ["", "A", ""], ["X", "T", ""], ["S", "A", ""],
+                ["G", "H", "H"], ["G", "A", "A"], ["G", "T", "T"],
+                ["P", "A", "A"], ["P", "T", "T"],
+                // Anything else stored in the column falls back to Help
+                ["G", "Z", "H"], ["P", "\"", "H"],
+            ];
+            foreach ($expected as [$elite, $stored, $pane]) {
+                $set->execute([$elite, $stored, $uid]);
+                $this->assertSame($pane, getStartPane($dbh, $uid), "elite '$elite', stored '$stored'");
+            }
+        } finally {
+            $sth = $dbh->prepare("DELETE FROM users WHERE uid = ?");
+            $sth->execute([$uid]);
+        }
+    }
+}
