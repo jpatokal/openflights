@@ -15,7 +15,7 @@
     />
     <link rel="stylesheet" href="/css/ol.min.css" />
     <link rel="stylesheet" href="/css/ol-layerswitcher.min.css" />
-    <link rel="stylesheet" href="app.css?v=7" />
+    <link rel="stylesheet" href="app.css?v=12" />
   </head>
   <body>
     <div id="loading-bar" class="loading-bar" hidden></div>
@@ -483,8 +483,6 @@
       </div>
 
       <div class="sheet__body">
-        <p id="sheet-status" class="sheet__status"></p>
-
         <div id="sheet-elite" class="sheet-elite" hidden>
           <img id="sheet-elite-icon" class="sheet-elite__icon" alt="" />
           <div class="sheet-elite__text">
@@ -592,6 +590,28 @@
           </div>
         </div>
 
+        <div id="sheet-units" class="sheet__section" hidden>
+          <h3>Distance units</h3>
+          <div class="visibility-options" role="radiogroup" aria-label="Distance units">
+            <div class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-units" value="M" />
+                <span class="visibility-option__body">
+                  <strong>Miles</strong>: Use miles for distances.
+                </span>
+              </label>
+            </div>
+            <div class="visibility-option">
+              <label class="visibility-option__header">
+                <input type="radio" name="profile-units" value="K" />
+                <span class="visibility-option__body">
+                  <strong>Kilometers</strong>: Use kilometers for distances.
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
         <div id="sheet-tripit" class="sheet__section" hidden>
           <h3>TripIt</h3>
           <p id="tripit-copy" class="sheet__status"></p>
@@ -690,6 +710,64 @@
           </label>
           <button class="btn" type="submit">View flight log</button>
         </form>
+      </div>
+    </div>
+
+    <div id="donate-prompt-backdrop" class="sheet-backdrop" hidden></div>
+    <div
+      id="donate-prompt"
+      class="sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="donate-prompt-title"
+      hidden
+    >
+      <div class="sheet__header">
+        <h2 id="donate-prompt-title">Support OpenFlights</h2>
+        <button
+          id="donate-prompt-close"
+          class="icon-btn"
+          type="button"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="sheet__body">
+        <div id="donate-prompt-elite" class="sheet-elite">
+          <img
+            id="donate-prompt-elite-icon"
+            class="sheet-elite__icon"
+            src="/img/icon-warning.png"
+            alt="Account warning"
+          />
+          <div class="sheet-elite__text">
+            <div id="donate-prompt-elite-name" class="sheet-elite__name">
+              Account warning
+            </div>
+            <div id="donate-prompt-elite-note" class="sheet-elite__note">
+              Your free account has over 100 flights! We're glad you're
+              enjoying OpenFlights, but please consider donating to support the
+              site and unlock features.
+            </div>
+          </div>
+        </div>
+        <div class="donate-prompt__actions">
+          <a
+            id="donate-prompt-link"
+            class="btn btn--primary"
+            href="/donate"
+            target="_blank"
+            rel="noopener"
+          >Donate</a>
+          <button
+            id="donate-prompt-dismiss"
+            class="btn btn--ghost"
+            type="button"
+          >
+            Maybe later
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1003,10 +1081,10 @@
     <script src="/js/greatcircle.js"></script>
     <script src="/js/md5.min.js"></script>
     <script src="/js/flights.js"></script>
-    <script src="/js/map.js?v=7"></script>
+    <script src="/js/map.js?v=12"></script>
     <script src="/js/mapview.js"></script>
     <script src="ads-config.php"></script>
     <script src="ads.js"></script>
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=12"></script>
   </body>
 </html>

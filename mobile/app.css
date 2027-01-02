@@ -963,6 +963,12 @@ body {
   color: var(--primary);
   font-weight: 600;
 }
+.donate-prompt__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
 /* Larger elite badge shown at the top of the account sheet. */
 .sheet-elite {
   display: flex;

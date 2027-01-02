@@ -676,7 +676,7 @@ module.exports = [
     },
   },
   {
-    name: "account sheet: opens automatically for the X warning level",
+    name: "donate prompt: opens automatically for the X warning level",
     async run({ page }) {
       const available = await page.evaluate(() => !!window.__openflightsDebug);
       h.assert(available, "debug handle available (?mapdebug=1)");
@@ -685,23 +685,58 @@ module.exports = [
           window.__openflightsDebug.state.selfElite = "X";
           window.__openflightsDebug.afterLogin();
         });
-        await page.waitForSelector("#user-sheet:not([hidden])", {
+        await page.waitForSelector("#donate-prompt:not([hidden])", {
           timeout: 10000,
         });
         h.assert(
-          !(await page.$eval("#donate-btn", (el) => el.hidden)),
-          "donate visible for the warning level"
+          await page.$eval("#user-sheet", (el) => el.hidden),
+          "full account sheet is not opened"
+        );
+        const donate = await page.$eval("#donate-prompt-link", (el) => ({
+          hidden: el.hidden,
+          href: el.getAttribute("href"),
+          target: el.getAttribute("target"),
+          rel: el.getAttribute("rel") || "",
+        }));
+        h.assert(!donate.hidden, "donate link visible in the prompt");
+        h.assert(/\/donate$/.test(donate.href), "prompt links to /donate");
+        h.assertEqual(donate.target, "_blank", "donate opens a new tab");
+        h.assert(/\bnoopener\b/.test(donate.rel), "donate rel=noopener");
+        h.assertIncludes(
+          await page.$eval("#donate-prompt-elite-note", (el) =>
+            el.textContent.replace(/\s+/g, " ")
+          ),
+          "please consider donating",
+          "prompt asks for a donation"
         );
         h.assertEqual(
-          await page.$eval("#sheet-elite-name", (el) => el.textContent.trim()),
+          await page.$eval("#donate-prompt-elite-name", (el) =>
+            el.textContent.trim()
+          ),
           "Account warning",
-          "warning note rendered in the auto-opened sheet"
+          "account warning bar is shown in the prompt"
+        );
+        h.assert(
+          (await page.$("#donate-prompt-copy")) === null,
+          "there is no extra copy line outside the warning bar"
+        );
+        h.assertEqual(
+          await page.$eval("#donate-prompt-elite-icon", (el) =>
+            el.getAttribute("src")
+          ),
+          "/img/icon-warning.png",
+          "warning icon is shown in the prompt"
+        );
+        await h.click(page, "#donate-prompt-dismiss");
+        await page.waitForFunction(
+          () => document.getElementById("donate-prompt").hidden,
+          { timeout: 10000 }
         );
       } finally {
         await page.evaluate(() => {
           window.__openflightsDebug.state.selfElite = "";
         });
-        await h.click(page, "#sheet-close");
+        await h.click(page, "#donate-prompt-close");
       }
     },
   },

@@ -115,6 +115,7 @@
     username: "",
     guestpw: "",
     profileBaseline: "",
+    unitsBaseline: "",
     // Elite level of the signed-in user and of the profile being viewed.
     // Codes: "" free, "S" silver, "G" gold, "P" platinum, "X" warning.
     selfElite: "",
@@ -248,7 +249,7 @@
     userChip: document.getElementById("user-chip"),
     sheet: document.getElementById("user-sheet"),
     sheetBackdrop: document.getElementById("sheet-backdrop"),
-    sheetStatus: document.getElementById("sheet-status"),
+
     sheetElite: document.getElementById("sheet-elite"),
     sheetEliteIcon: document.getElementById("sheet-elite-icon"),
     sheetEliteName: document.getElementById("sheet-elite-name"),
@@ -267,8 +268,12 @@
     loginPassword: document.getElementById("login-password"),
     logoutBtn: document.getElementById("logout-btn"),
     sheetProfile: document.getElementById("sheet-profile"),
+    sheetUnits: document.getElementById("sheet-units"),
     profilePrivacy: Array.from(
       document.querySelectorAll('input[name="profile-privacy"]')
+    ),
+    profileUnits: Array.from(
+      document.querySelectorAll('input[name="profile-units"]')
     ),
     profileOptionGuests: document.getElementById("profile-option-guests"),
     profileGuestsRadio: document.querySelector(
@@ -290,6 +295,11 @@
     guestpwInput: document.getElementById("guestpw-input"),
     guestpwClose: document.getElementById("guestpw-close"),
     donateBtn: document.getElementById("donate-btn"),
+    donatePrompt: document.getElementById("donate-prompt"),
+    donatePromptBackdrop: document.getElementById("donate-prompt-backdrop"),
+    donatePromptLink: document.getElementById("donate-prompt-link"),
+    donatePromptClose: document.getElementById("donate-prompt-close"),
+    donatePromptDismiss: document.getElementById("donate-prompt-dismiss"),
     sheetTripit: document.getElementById("sheet-tripit"),
     tripitCopy: document.getElementById("tripit-copy"),
     tripitUnlinked: document.getElementById("tripit-unlinked"),
@@ -1713,7 +1723,7 @@
         refreshTripitStatus: refreshTripitStatus,
         openTripitSheet: openTripitSheet,
         afterLogin: function () {
-          if (state.selfElite === "X") openSheet();
+          if (shouldPromptDonate()) openDonatePrompt();
         },
       };
     }
@@ -2933,7 +2943,7 @@
       src: "/img/icon-warning.png",
       alt: "Account warning",
       label: "Account warning",
-      note: "Free account over 100 flights — consider supporting OpenFlights.",
+      note: "Your free account has over 100 flights! We're glad you're enjoying OpenFlights, but please consider donating to support the site and unlock features.",
       title: "Free account over 100 flights — consider supporting OpenFlights",
     },
   };
@@ -3161,6 +3171,29 @@
     els.sheetBackdrop.hidden = true;
   }
 
+  function currentFlightCount() {
+    return parseInt(state.data.mapStats && state.data.mapStats.count, 10) || 0;
+  }
+
+  function shouldPromptDonate() {
+    if (state.mode !== "self") return false;
+    if (state.selfElite === "X") return true;
+    if (isEliteLevel(state.selfElite)) return false;
+    return currentFlightCount() >= 100;
+  }
+
+  function openDonatePrompt() {
+    if (!els.donatePrompt) return;
+    els.donatePrompt.hidden = false;
+    els.donatePromptBackdrop.hidden = false;
+  }
+
+  function closeDonatePrompt() {
+    if (!els.donatePrompt) return;
+    els.donatePrompt.hidden = true;
+    els.donatePromptBackdrop.hidden = true;
+  }
+
   function openGuestPasswordPrompt(retry) {
     if (!els.guestpwSheet) return;
     els.guestpwStatus.textContent = retry
@@ -3189,16 +3222,14 @@
   function renderSheetStatus() {
     const loggedIn = state.mode === "self";
     els.sheetTitle.textContent = loggedIn ? "Account" : "Login";
-    els.sheetStatus.hidden = loggedIn;
-    els.sheetStatus.textContent = loggedIn
-      ? ""
-      : "Not logged in. Showing demo data.";
+
     els.loginForm.hidden = loggedIn;
     els.logoutBtn.hidden = !loggedIn;
     const actions = els.logoutBtn.closest(".sheet__section--actions");
     if (actions) actions.hidden = !loggedIn;
     els.donateBtn.hidden = !loggedIn || isEliteLevel(state.selfElite);
     renderSheetElite(loggedIn);
+    renderSheetUnits(loggedIn);
     renderSheetProfile(loggedIn);
     renderTripitSection();
     if (loggedIn) ensureTripitStatus();
@@ -3269,22 +3300,50 @@
     }
   }
 
-  function isProfileDirty() {
+  function selectedUnits() {
+    const selected = els.profileUnits.find(function (input) {
+      return input.checked;
+    });
+    return selected ? selected.value : "";
+  }
+
+  function currentUnitsCode() {
+    return state.data.stats && state.data.stats.distance_unit === "km"
+      ? "K"
+      : "M";
+  }
+
+  function renderSheetUnits(loggedIn) {
+    if (!els.sheetUnits) return;
+    els.sheetUnits.hidden = !loggedIn;
+    if (!loggedIn) {
+      state.unitsBaseline = "";
+      return;
+    }
+    const units = currentUnitsCode();
+    state.unitsBaseline = units;
+    els.profileUnits.forEach(function (input) {
+      input.checked = input.value === units;
+    });
+  }
+
+  function isSheetDirty() {
     if (state.mode !== "self") return false;
     const selected = selectedProfilePrivacy();
     if (selected !== state.profileBaseline) return true;
-    return selected === "guests" && !!els.profileGuestpw.value;
+    if (selected === "guests" && !!els.profileGuestpw.value) return true;
+    return selectedUnits() !== state.unitsBaseline;
   }
 
   function updateSheetActions() {
-    const dirty = isProfileDirty();
+    const dirty = isSheetDirty();
     if (els.sheetSave) els.sheetSave.hidden = !dirty;
     if (els.sheetDone) {
       els.sheetDone.textContent = dirty ? "Cancel changes" : "Close";
     }
   }
 
-  function profileChanged() {
+  function sheetSettingChanged() {
     syncProfileOptionState();
     updateSheetActions();
   }
@@ -3340,7 +3399,12 @@
     }
 
     const mapStats = state.data.mapStats || {};
-    const params = { type: "EDIT" };
+    const units = selectedUnits();
+    if (units !== "M" && units !== "K") {
+      toast("Choose distance units.");
+      return;
+    }
+    const params = { type: "EDIT", units: units };
     if (selected === "guests") {
       params.privacy = "N";
       if (!isGoldPlus(state.selfElite)) {
@@ -3386,8 +3450,9 @@
     if (text.indexOf("2;") === 0) {
       els.profileGuestpw.value = "";
       state.profileBaseline = selected;
+      state.unitsBaseline = units;
       closeSheet();
-      toast("Profile visibility updated.");
+      toast("Settings updated.");
       await loadAll();
     } else {
       toast(parseError(text));
@@ -4085,11 +4150,11 @@
       resetTripitState();
       toast("Logged in as " + state.username + ".");
       await loadAll();
-      // Free accounts over the flight limit carry the "X" warning level; point
-      // them at the account sheet (with its Donate CTA) as soon as they sign in.
-      // Check after loadAll() because map.php re-reads elite from the database.
-      if (state.selfElite === "X") {
-        openSheet();
+      // Free accounts over the flight limit (and the legacy "X" warning
+      // level) get a dedicated donation prompt as soon as they sign in.
+      // Check after loadAll() because map.php re-reads elite and the count.
+      if (shouldPromptDonate()) {
+        openDonatePrompt();
       }
     } else {
       const msg =
@@ -4210,6 +4275,7 @@
     els.sheetDone.addEventListener("click", function () {
       if (state.mode === "self") {
         els.profileGuestpw.value = "";
+        renderSheetUnits(true);
         renderSheetProfile(true);
       }
       closeSheet();
@@ -4218,12 +4284,20 @@
     els.sheetSave.addEventListener("click", saveProfileVisibility);
     els.profileLinkCopy.addEventListener("click", copyProfileLink);
     els.profilePrivacy.forEach(function (input) {
-      input.addEventListener("change", profileChanged);
+      input.addEventListener("change", sheetSettingChanged);
     });
-    els.profileGuestpw.addEventListener("input", profileChanged);
+    els.profileUnits.forEach(function (input) {
+      input.addEventListener("change", sheetSettingChanged);
+    });
+    els.profileGuestpw.addEventListener("input", sheetSettingChanged);
 
     els.guestpwClose.addEventListener("click", cancelGuestPasswordPrompt);
     els.guestpwBackdrop.addEventListener("click", cancelGuestPasswordPrompt);
+
+    els.donatePromptClose.addEventListener("click", closeDonatePrompt);
+    els.donatePromptDismiss.addEventListener("click", closeDonatePrompt);
+    els.donatePromptBackdrop.addEventListener("click", closeDonatePrompt);
+    els.donatePromptLink.addEventListener("click", closeDonatePrompt);
     els.guestpwForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       const value = els.guestpwInput.value;

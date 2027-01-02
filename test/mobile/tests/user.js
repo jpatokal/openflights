@@ -72,7 +72,7 @@ async function prepareViewUser(appUrl, privacy, guestpwHash, elite) {
       (elite || "") +
       "', public='" +
       privacy +
-      "', guestpw=" +
+      "', units='M', guestpw=" +
       guest +
       " WHERE name='" +
       name +
@@ -575,6 +575,184 @@ module.exports = [
         );
         await page.waitForFunction(
           () => document.getElementById("user-sheet").hidden,
+          { timeout: 10000 }
+        );
+      });
+    },
+  },
+  {
+    name: "units: switches between miles and kilometers",
+    async run(ctx) {
+      await prepareViewUser(ctx.appUrl, "O", null, "");
+      await withFreshPage(ctx.browser, async (page) => {
+        await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await h.waitForAppReady(page);
+        await h.login(page, VIEW_USER, VIEW_PASS);
+        await page.waitForFunction(
+          () => {
+            const d = window.__openflightsDebug;
+            return (
+              d &&
+              d.state.data.stats &&
+              d.state.data.stats.distance_unit === "mi"
+            );
+          },
+          { timeout: 15000 }
+        );
+
+        const before = await page.evaluate(() => ({
+          unit: window.__openflightsDebug.state.data.stats.distance_unit,
+          dist: document
+            .querySelector("#flight-list .flight-card .flight-col--dist")
+            .textContent.trim(),
+          sidebarLabel: document
+            .getElementById("sidebar-distance-label")
+            .textContent.trim(),
+        }));
+        h.assertEqual(before.unit, "mi", "default unit is miles");
+        h.assert(/ mi$/.test(before.dist), "flight distance is shown in miles");
+        h.assertIncludes(before.sidebarLabel, "mi", "summary label uses miles");
+
+        await h.click(page, "#user-chip");
+        await page.waitForSelector("#user-sheet:not([hidden])");
+        const sheet = await page.evaluate(() => {
+          const el = document.getElementById("sheet-units");
+          return {
+            hidden: !el || el.hidden || getComputedStyle(el).display === "none",
+            checked: Array.from(
+              document.querySelectorAll('input[name="profile-units"]')
+            )
+              .filter((input) => input.checked)
+              .map((input) => input.value),
+          };
+        });
+        h.assert(!sheet.hidden, "distance units section is shown");
+        h.assertEqual(sheet.checked.join(","), "M", "miles is prefilled");
+
+        await h.click(page, 'input[name="profile-units"][value="K"]');
+        h.assert(
+          !(await page.$eval("#sheet-save", (el) => el.hidden)),
+          "Save changes appears after changing units"
+        );
+        await h.click(page, "#sheet-save");
+        await waitForDbValue(
+          "SELECT units FROM users WHERE name='" + VIEW_USER + "'",
+          "K"
+        );
+        await page.waitForFunction(
+          () => {
+            const d = window.__openflightsDebug;
+            const dist = document.querySelector(
+              "#flight-list .flight-card .flight-col--dist"
+            );
+            return (
+              document.getElementById("user-sheet").hidden &&
+              d &&
+              d.state.data.stats &&
+              d.state.data.stats.distance_unit === "km" &&
+              dist &&
+              / km$/.test(dist.textContent.trim())
+            );
+          },
+          { timeout: 20000 }
+        );
+
+        const after = await page.evaluate(() => ({
+          unit: window.__openflightsDebug.state.data.stats.distance_unit,
+          dist: document
+            .querySelector("#flight-list .flight-card .flight-col--dist")
+            .textContent.trim(),
+          sidebarLabel: document
+            .getElementById("sidebar-distance-label")
+            .textContent.trim(),
+        }));
+        h.assertEqual(after.unit, "km", "unit switched to kilometers");
+        h.assert(/ km$/.test(after.dist), "flight distance is shown in km");
+        h.assertIncludes(
+          after.sidebarLabel,
+          "km",
+          "summary label uses kilometers"
+        );
+
+        // Reopen the sheet and switch back to miles.
+        await h.click(page, "#user-chip");
+        await page.waitForSelector("#user-sheet:not([hidden])");
+        h.assertEqual(
+          await page.evaluate(() => {
+            const el = document.querySelector(
+              'input[name="profile-units"]:checked'
+            );
+            return el && el.value;
+          }),
+          "K",
+          "kilometers is prefilled after reload"
+        );
+        await h.click(page, 'input[name="profile-units"][value="M"]');
+        await h.click(page, "#sheet-save");
+        await waitForDbValue(
+          "SELECT units FROM users WHERE name='" + VIEW_USER + "'",
+          "M"
+        );
+        await page.waitForFunction(
+          () => {
+            const d = window.__openflightsDebug;
+            return (
+              document.getElementById("user-sheet").hidden &&
+              d &&
+              d.state.data.stats &&
+              d.state.data.stats.distance_unit === "mi"
+            );
+          },
+          { timeout: 20000 }
+        );
+      });
+    },
+  },
+  {
+    name: "donate prompt: non-elite users over 100 flights see it on login",
+    async run(ctx) {
+      await prepareViewUser(ctx.appUrl, "O", null, "");
+      dbExec(
+        "INSERT INTO flights (uid, src_apid, dst_apid, code, src_date, src_time, distance, duration, seat, seat_type, class, reason, alid, plid, registration, note, trid, opp, mode) " +
+          "SELECT u.uid, f.src_apid, f.dst_apid, f.code, f.src_date, f.src_time, f.distance, f.duration, f.seat, f.seat_type, f.class, f.reason, f.alid, f.plid, f.registration, 'MobileViewBulk', f.trid, f.opp, f.mode " +
+          "FROM users u JOIN flights f ON f.uid = 1 WHERE u.name='" +
+          VIEW_USER +
+          "' LIMIT 100"
+      );
+      await withFreshPage(ctx.browser, async (page) => {
+        await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await h.waitForAppReady(page);
+        await h.login(page, VIEW_USER, VIEW_PASS);
+        await page.waitForSelector("#donate-prompt:not([hidden])", {
+          timeout: 15000,
+        });
+        h.assert(
+          await page.$eval("#user-sheet", (el) => el.hidden),
+          "full account sheet stays closed"
+        );
+        h.assertIncludes(
+          await page.$eval("#donate-prompt-elite-note", (el) =>
+            el.textContent.replace(/\s+/g, " ")
+          ),
+          "Your free account has over 100 flights!",
+          "warning bar explains the over-limit warning"
+        );
+        h.assertEqual(
+          await page.$eval("#donate-prompt-elite-name", (el) =>
+            el.textContent.trim()
+          ),
+          "Account warning",
+          "account warning bar is shown in the prompt"
+        );
+        await h.click(page, "#donate-prompt-dismiss");
+        await page.waitForFunction(
+          () => document.getElementById("donate-prompt").hidden,
           { timeout: 10000 }
         );
       });
