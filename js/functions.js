@@ -5,7 +5,16 @@
  * Validate 24-hr time ([0]0:00-23:59)
  * @type {RegExp}
  */
-const RE_TIME = /(^0?[0-9]|1[0-9]|2[0-3]):?([0-5][0-9])$/;
+const RE_TIME = /^([01]?[0-9]|2[0-3]):?([0-5][0-9])$/;
+
+/**
+ * Validate a duration in hours and minutes (0:00-838:59). Unlike a time of day,
+ * a duration can be 24 hours or longer, eg. for ship and train journeys. The
+ * upper limit is the longest time the database can store.
+ * @type {RegExp}
+ */
+const RE_DURATION =
+  /^([0-9]{1,2}|[0-7][0-9]{2}|8[0-2][0-9]|83[0-8]):([0-5][0-9])$/;
 
 var gt;
 

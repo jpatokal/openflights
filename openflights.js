@@ -1418,7 +1418,7 @@ function xmlhttpPost(strURL, id, param) {
           var registration = inputform.registration.value,
             note = inputform.note.value,
             duration = $("duration").value;
-          if (!RE_TIME.test(duration)) {
+          if (!RE_DURATION.test(duration)) {
             alert(
               gt.gettext(
                 "Please enter flight duration as hours and minutes with a colon between hour and minute, eg. 5:37 for 5 hours, 37 minutes. You can blank the duration to have it recalculated automatically."
@@ -3483,7 +3483,7 @@ function calcDuration(param) {
       // (if no duration is available, estimate it)
       var duration = $("duration").value.trim();
       if (duration != "") {
-        if (!RE_TIME.test(duration)) {
+        if (!RE_DURATION.test(duration)) {
           $("duration").focus();
           $("duration").style.color = "#F00";
           return;

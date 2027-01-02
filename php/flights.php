@@ -128,7 +128,7 @@ SQL;
     $params['uid'] = $uid;
     $sql = <<<SQL
         SELECT s.iata AS src_iata, s.icao AS src_icao, s.apid AS src_apid, d.iata AS dst_iata, d.icao AS dst_icao,
-               d.apid AS dst_apid, f.code, f.src_date, src_time, distance, DATE_FORMAT(duration,  '%H:%i') AS duration,
+               d.apid AS dst_apid, f.code, f.src_date, src_time, distance, TIME_FORMAT(duration, '%H:%i') AS duration,
                seat, seat_type, class, reason, p.name, registration, fid, l.alid, note, trid, opp, f.plid,
                l.iata AS al_iata, l.icao AS al_icao, l.name AS al_name, f.mode AS mode
         FROM airports AS s, airports AS d, airlines AS l,flights AS f

@@ -46,20 +46,24 @@ function parseIntervalString($interval) {
     $m = $parts[1] ?? "0";
     $s = $parts[2] ?? "0";
 
-    $intervalString = trimZero($h, 'H') . trimZero($m, 'M') . trimZero($s, 'S');
+    $intervalString = intervalPart($h, 'H') . intervalPart($m, 'M') . intervalPart($s, 'S');
     return $intervalString !== ""
         ? "PT" . $intervalString
         : false;
 }
 
 /**
+ * Format one part of an ISO 8601 duration, eg. "10" hours as "10H".
+ * Zero parts are left out.
+ *
  * @param $value string
  * @param $suffix string
  * @return string
  */
-function trimZero($value, $suffix) {
-    $value = trim($value, '0');
-    return $value !== ""
+function intervalPart($value, $suffix) {
+    // Cast rather than trim zeroes: trimming turns "10" into "1" and "30" into "3"
+    $value = (int)$value;
+    return $value > 0
         ? $value . $suffix
         : "";
 }
@@ -95,7 +99,7 @@ foreach ($sth as $row) {
     print "<Placemark>
 ";
     print "  <name>$src_ap-$dst_ap</name>
-  <description>" . MODES[$mode] . " $code</description>
+  <description>" . MODES[$mode] . " " . htmlspecialchars($code ?? "", ENT_XML1) . "</description>
 ";
     print "  <styleUrl>#$mode</styleUrl>
 ";
@@ -114,10 +118,19 @@ foreach ($sth as $row) {
     }
 
     // Do we care about Daylight Savings? airports.dst
-    $startTime = new DateTime($row["src_date"] . 'T' . $row["src_time"]);
-    if ($srcTZ !== null) {
-        $startTime->setTimezone(new DateTimeZone($srcTZ));
+    // The stored date and time are local to the departure airport, so interpret
+    // them in its timezone. (Creating the DateTime in the server's timezone and
+    // then calling setTimezone() would convert the time instead.)
+    // A flight without a departure time starts at midnight. Leave the "T" out
+    // then: on its own it is read as a time zone (UTC-7) that overrides ours.
+    $startString = $row["src_date"];
+    if ($row["src_time"] !== null && $row["src_time"] !== "") {
+        $startString .= 'T' . $row["src_time"];
     }
+    $startTime = new DateTime(
+        $startString,
+        $srcTZ !== null ? new DateTimeZone($srcTZ) : null
+    );
     $formattedStartTime = $startTime->format(DATE_FORMAT);
 
     $intervalString = parseIntervalString($row["duration"]);
