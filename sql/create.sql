@@ -204,7 +204,8 @@ CREATE TABLE `users` (
   `startpane` varchar(1) default 'H',
   `locale` varchar(5) default 'en_US',
   `units` varchar(1) default 'M',
-  PRIMARY KEY  (`uid`)
+  PRIMARY KEY  (`uid`),
+  KEY `name` (`name`(64))
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
 
 DROP TABLE IF EXISTS `tripit_tokens`;

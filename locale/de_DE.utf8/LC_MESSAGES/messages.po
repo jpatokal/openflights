@@ -2842,7 +2842,7 @@ msgid "Direct"
 msgstr ""
 
 #, php-format
-msgid "% stops"
+msgid "%s stops"
 msgstr ""
 
 #, php-format
