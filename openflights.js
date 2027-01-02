@@ -4206,6 +4206,12 @@ function login(str, param) {
 
         case "G":
         case "P":
+          // The page was loaded with ads before we knew who this is, and an ad
+          // script can't be unloaded. Reload to get the page without them.
+          if (!param && $("ad").childElementCount > 0) {
+            location.href = location.origin + location.pathname;
+            return;
+          }
           // Remove ad pane and manually force help to show
           $(getCurrentPane()).style.display = "none";
           $("help").style.display = "inline";

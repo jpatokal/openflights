@@ -9,12 +9,18 @@ const RE_TIME = /(^0?[0-9]|1[0-9]|2[0-3]):?([0-5][0-9])$/;
 
 var gt;
 
-var eliteicons;
-
 window.onload = function init() {
   gt = new Gettext({ domain: "messages" });
+};
 
-  eliteicons = {
+/**
+ * Elite level names and icons.
+ * Built on demand, since the map can log the user in before window.onload fires
+ * (it waits for every image and ad), and some pages replace window.onload.
+ * @returns {Object<string, string[]>}
+ */
+function getEliteIcons() {
+  return {
     S: [gt.gettext("Silver Elite"), "/img/silver-star.png"],
     G: [gt.gettext("Gold Elite"), "/img/gold-star.png"],
     P: [gt.gettext("Platinum Elite"), "/img/platinum-star.png"],
@@ -23,7 +29,7 @@ window.onload = function init() {
       "/img/icon-warning.png",
     ],
   };
-};
+}
 
 /**
  * User has changed locale, reload this page with new lang attribute
@@ -196,16 +202,11 @@ function getDST(element) {
  * @returns {string}
  */
 function getEliteIcon(e, validity = "") {
-  if (
-    !e ||
-    e === "" ||
-    eliteicons === undefined ||
-    eliteicons[e] === undefined
-  ) {
+  const icon = e ? getEliteIcons()[e] : undefined;
+  if (icon === undefined) {
     return "";
   }
 
-  const icon = eliteicons[e];
   if (validity) {
     return (
       // TODO: Add alt tags

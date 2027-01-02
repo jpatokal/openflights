@@ -31,8 +31,8 @@ function site_partial(string $path, ?string $fallback = null): void {
 /**
  * Whether the signed-in user's elite level removes ads (Gold or Platinum).
  *
- * Matches the client-side rule in login() in openflights.js, which hides the
- * #ad pane for the same levels.
+ * Matches the client-side rule in login() in openflights.js, which replaces
+ * the #ad pane for the same levels.
  *
  * @return bool
  */
@@ -56,5 +56,20 @@ function site_sidebar(string $root, bool $withAd = true): void {
     include_once $root . "/sidebar.php";
     if ($withAd && !site_is_ad_free()) {
         site_partial($root . "/html/ad-sidebar.html");
+    }
+}
+
+/**
+ * Render the banner ad slot of the classic map page.
+ *
+ * Gold and Platinum members get an empty slot. Hiding the pane afterwards in
+ * JavaScript is not enough: ad scripts that have already loaded keep running
+ * and can still show full-page ads.
+ *
+ * @param string $root Absolute path to the OpenFlights root directory.
+ */
+function site_banner_ad(string $root): void {
+    if (!site_is_ad_free()) {
+        site_partial($root . "/html/ad.html");
     }
 }
