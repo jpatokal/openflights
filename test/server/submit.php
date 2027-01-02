@@ -58,6 +58,24 @@ class AddMultiFlightTest extends WebTestCase {
             $data["stats"]["count"],
             "Flight count should be " . ($multiflight["multi"] + 1)
         );
+
+        // Each row has its own airport pair, so distance and duration must be
+        // calculated per row rather than copied from the first row.
+        $dbh = db_connect();
+        $sth = $dbh->prepare(
+            "SELECT COUNT(DISTINCT distance) AS distances, COUNT(DISTINCT duration) AS durations
+             FROM flights WHERE uid = ? AND src_date IN (?, ?, ?, ?)"
+        );
+        $sth->execute([
+            db_uid($dbh),
+            $multiflight["src_date1"],
+            $multiflight["src_date2"],
+            $multiflight["src_date3"],
+            $multiflight["src_date4"],
+        ]);
+        $row = $sth->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(4, (int)$row["distances"], "Each row should get its own distance");
+        $this->assertSame(4, (int)$row["durations"], "Each row should get its own duration");
     }
 }
 
