@@ -199,7 +199,7 @@ require_once "./php/site.php";
 
     <div id="resultbox">
       <div id="ad" style="display: inline;">
-        <?php site_partial(__DIR__ . "/html/ad.html"); ?>
+        <?php site_banner_ad(__DIR__); ?>
       </div>
 
       <div id="help" style="display: none;">

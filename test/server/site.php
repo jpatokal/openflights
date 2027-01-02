@@ -82,4 +82,38 @@ class SiteSidebarAdTest extends UnitTestCase {
             $_SESSION = $saved;
         }
     }
+
+    /**
+     * The map page's banner slot follows the same rule. It has to be left out
+     * on the server, since an ad script that has loaded cannot be unloaded.
+     */
+    public function testBannerAdEliteLevels() {
+        $saved = $_SESSION ?? null;
+        $expected = ['' => true, 'X' => true, 'S' => true, 'G' => false, 'P' => false];
+        $root = $this->makeRoot('SIDEBAR_NAV', 'SIDEBAR_AD');
+        file_put_contents($root . '/html/ad.html', 'BANNER_AD');
+        try {
+            // Not signed in: the slot renders.
+            $_SESSION = [];
+            ob_start();
+            site_banner_ad($root);
+            $this->assertStringContainsString('BANNER_AD', ob_get_clean(), 'signed out');
+
+            foreach ($expected as $elite => $showsAd) {
+                $_SESSION = ['elite' => $elite];
+                ob_start();
+                site_banner_ad($root);
+                $html = ob_get_clean();
+                if ($showsAd) {
+                    $this->assertStringContainsString('BANNER_AD', $html, "elite '$elite'");
+                } else {
+                    $this->assertSame('', $html, "elite '$elite'");
+                }
+            }
+        } finally {
+            $_SESSION = $saved;
+            @unlink($root . '/html/ad.html');
+            $this->removeRoot($root);
+        }
+    }
 }
