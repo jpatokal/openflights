@@ -225,8 +225,8 @@ module.exports = [
           const banner = document
             .querySelector(".ad-banner")
             .getBoundingClientRect();
-          const main = document
-            .querySelector(".app-main")
+          const sidebar = document
+            .querySelector(".app-header")
             .getBoundingClientRect();
           const map = document
             .querySelector("#view-map")
@@ -234,8 +234,12 @@ module.exports = [
           const ad = document.querySelector(".ad-banner ins.adsbygoogle");
           return {
             bannerTop: Math.round(banner.top),
+            bannerLeft: Math.round(banner.left),
+            bannerWidth: Math.round(banner.width),
+            viewportWidth: window.innerWidth,
             bannerHeight: Math.round(banner.height),
-            mainBottom: Math.round(main.bottom),
+            sidebarHeight: Math.round(sidebar.height),
+            mapHeight: Math.round(map.height),
             mapBottom: Math.round(map.bottom),
             tabbar: getComputedStyle(document.querySelector(".tabbar")).display,
             buttons: document
@@ -257,12 +261,17 @@ module.exports = [
         });
         h.assert(result.bannerHeight >= 90, "the banner reserves ad space");
         h.assert(
-          result.mainBottom <= result.bannerTop + 1,
-          "the banner sits below the panes"
+          result.bannerLeft === 0 &&
+            Math.abs(result.bannerWidth - result.viewportWidth) <= 1,
+          "the ad pane spans the full screen width"
         );
         h.assert(
           result.mapBottom <= result.bannerTop + 1,
-          "the banner does not cover the map"
+          "the banner sits below the map"
+        );
+        h.assert(
+          Math.abs(result.sidebarHeight - result.mapHeight) <= 2,
+          "the sidebar matches the map pane height"
         );
         h.assertEqual(result.tabbar, "none", "the tab bar stays hidden");
         h.assertEqual(result.buttons, 0, "the banner has no close button");
@@ -278,6 +287,39 @@ module.exports = [
         h.assert(!result.script, "the AdSense script is not loaded in tests");
         h.assertEqual(result.external, 0, "no ad-network requests");
         h.assert(!result.interstitial, "there is no custom interstitial");
+
+        // With the flights pane open and an ad row shown, the map still gets
+        // roughly half the total viewport height and the flight pane shrinks.
+        await h.click(page, "#sidebar-flights-btn");
+        await page.waitForFunction(() =>
+          document.getElementById("desktop-lower").classList.contains("is-open")
+        );
+        await h.sleep(200);
+        const split = await page.evaluate(() => {
+          const map = document
+            .querySelector("#view-map")
+            .getBoundingClientRect();
+          const lower = document
+            .getElementById("desktop-lower")
+            .getBoundingClientRect();
+          return {
+            mapHeight: Math.round(map.height),
+            lowerHeight: Math.round(lower.height),
+            viewportHeight: window.innerHeight,
+          };
+        });
+        h.assert(
+          Math.abs(split.mapHeight - split.viewportHeight / 2) <= 3,
+          "the map keeps about half the viewport height (" +
+            split.mapHeight +
+            "/" +
+            split.viewportHeight +
+            ")"
+        );
+        h.assert(
+          split.lowerHeight < split.mapHeight,
+          "the flights pane yields height to the map"
+        );
         h.assertEqual(errors.length, 0, "no page errors: " + errors.join("; "));
       } finally {
         await page.close();

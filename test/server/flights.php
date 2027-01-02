@@ -159,12 +159,86 @@ class FlightsJsonRouteCase extends WebTestCase {
 }
 
 /**
+ * Viewing another user's flights takes precedence over the logged-in session
+ * and requires a valid guest password for a private profile.
+ */
+class FlightsJsonUserParamCase extends WebTestCase {
+    public function test() {
+        global $webroot, $settings;
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $original = $sth->fetch();
+
+        try {
+            $sth = $dbh->prepare("UPDATE users SET public='N', guestpw = ? WHERE name = ?");
+            $sth->execute([$settings["guestpw"], $settings["name"]]);
+
+            assert_login($this);
+
+            $wrong = $this->post($webroot . "php/flights.php", [
+                "user" => $settings["name"],
+                "guestpw" => "incorrect",
+            ]);
+            $this->assertSame(
+                [],
+                json_decode($wrong, true),
+                "Wrong guest password returns no flights, not the session user's"
+            );
+
+            $allowed = $this->post($webroot . "php/flights.php", [
+                "user" => $settings["name"],
+                "guestpw" => $settings["guestpw"],
+            ]);
+            $flights = json_decode($allowed, true);
+            $this->assertIsArray($flights, "Flights response is JSON");
+            $this->assertGreaterThan(0, count($flights), "Guest password reveals flights");
+        } finally {
+            $sth = $dbh->prepare("UPDATE users SET public = ?, guestpw = ? WHERE name = ?");
+            $sth->execute([$original["public"], $original["guestpw"], $settings["name"]]);
+        }
+    }
+}
+
+/**
+ * Public profiles do not reveal detailed flights.
+ */
+class FlightsJsonPublicUserParamCase extends WebTestCase {
+    public function test() {
+        global $webroot, $settings;
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $original = $sth->fetch();
+
+        try {
+            $sth = $dbh->prepare("UPDATE users SET public='Y' WHERE name = ?");
+            $sth->execute([$settings["name"]]);
+
+            $json = $this->post($webroot . "php/flights.php", [
+                "user" => $settings["name"],
+            ]);
+            $this->assertSame(
+                [],
+                json_decode($json, true),
+                "Public profiles return no detailed flights"
+            );
+        } finally {
+            $sth = $dbh->prepare("UPDATE users SET public = ?, guestpw = ? WHERE name = ?");
+            $sth->execute([$original["public"], $original["guestpw"], $settings["name"]]);
+        }
+    }
+}
+
+/**
  * A logged-in user looking at another user's profile gets that user's flight
  * list if the profile is open, and never their own flights under another name.
  */
 class FlightsOfAnotherUserCase extends WebTestCase {
     public function test() {
-        global $webroot, $settings;
+        global $webroot;
 
         $dbh = db_connect();
         $name = "ofopenprofiletest";
@@ -190,10 +264,6 @@ class FlightsOfAnotherUserCase extends WebTestCase {
 
             $open = $notes($this->post($webroot . "php/flights.php", ["user" => $name]));
             $this->assertSame(["theirs"], $open, "An open profile lists its owner's flights");
-
-            // Asking for yourself by name is still your own list
-            $self = $notes($this->post($webroot . "php/flights.php", ["user" => $settings["name"]]));
-            $this->assertSame($own, $self);
 
             // A profile that is merely public (map only) reveals no flight details
             $dbh->prepare("UPDATE users SET public = 'Y' WHERE uid = ?")->execute([$otherUid]);

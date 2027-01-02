@@ -4,6 +4,8 @@ include_once 'locale.php';
 
 $uid = $_SESSION["uid"];
 $export = $_GET["export"] ?? false;
+$user = $_POST["user"] ?? ($_GET["user"] ?? null);
+$guestpw = $_POST["guestpw"] ?? ($_GET["guestpw"] ?? null);
 if ($export) {
     if (!$uid || empty($uid)) {
         exit(_("You must be logged in to export."));
@@ -36,6 +38,35 @@ include_once 'db_pdo.php';
 
 $units = $_SESSION["units"];
 
+// Viewing another user's flight log takes precedence over the session user,
+// otherwise a logged-in visitor could see their own flights by mistake.
+// Route lists are nobody's flights, so they don't depend on the profile.
+$isRouteList = in_array(substr((string)$apid, 0, 1), ["R", "L"]);
+if ($user && $user != "0" && !$isRouteList) {
+    $sth = $dbh->prepare(
+        "SELECT uid, public, IF(guestpw = ?, 'Y', 'N') AS pwmatch FROM users WHERE name = ?"
+    );
+    $sth->execute([$guestpw, $user]);
+    $row = $sth->fetch();
+    $allowed = false;
+    if ($row) {
+        // Detailed flights are only available for Open profiles or a Private
+        // profile unlocked with the correct guest password.
+        $allowed =
+            $row["public"] == "O" ||
+            ($row["public"] == "N" && $row["pwmatch"] == "Y");
+    }
+    if (!$allowed) {
+        if ($export) {
+            exit(_("This user's flights are not available."));
+        }
+        header("Content-type: application/json; charset=utf-8");
+        echo json_encode([]);
+        exit;
+    }
+    $uid = $row["uid"];
+}
+
 // Logged in?
 if (!$uid || empty($uid)) {
     $uid = $_SESSION["openuid"];
@@ -50,30 +81,19 @@ if (!$uid || empty($uid)) {
         // default to demo mode if not
         $uid = $OF_DEMO_UID;
     }
-} elseif (!$export && !in_array(substr($apid, 0, 1), ["R", "L"])) {
-    // Logged in, but looking at somebody else's profile or trip? map.php draws its owner's
-    // map then (and stats.php counts a profile's flights), so the flight list must be the
-    // owner's too, instead of mixing the viewer's own flights into another user's page.
-    // Route lists are left alone: they show an airport's or airline's routes, which are
-    // nobody's flights.
-    $user = $_POST["user"] ?? null;
-    $owner = false;
-    if ($user && $user != "0") {
-        $sth = $dbh->prepare("SELECT uid, public FROM users WHERE name = ?");
-        $sth->execute([$user]);
-        $owner = $sth->fetch();
-    } elseif ($trid && $trid != "0" && $trid != "null") {
-        // A trip page names the trip, not its owner
-        $sth = $dbh->prepare("SELECT uid, public FROM trips WHERE trid = ?");
-        $sth->execute([$trid]);
-        $owner = $sth->fetch();
-    }
-    if ($owner && $owner["uid"] != $uid) {
-        if ($owner["public"] != "O") {
-            // Only "open" profiles and trips show their flight details
-            die("[]");
+} elseif (!$export && !$isRouteList && (!$user || $user == "0") && $trid && $trid != "0" && $trid != "null") {
+    // Logged in, and looking at a trip. A trip page names the trip, not its
+    // owner, so look the owner up as map.php does.
+    $sth = $dbh->prepare("SELECT uid, public FROM trips WHERE trid = ?");
+    $sth->execute([$trid]);
+    $row = $sth->fetch();
+    if ($row && $row["uid"] != $uid) {
+        if ($row["public"] != "O") {
+            // Only open trips show their flight details
+            echo json_encode([]);
+            exit;
         }
-        $uid = $owner["uid"];
+        $uid = $row["uid"];
     }
 }
 
