@@ -15,11 +15,13 @@ if ($export) {
     header("Content-disposition: attachment; filename=\"openflights-$export-" . date("Y-m-d-Hi") . ".csv\"");
 
     // apply filters to "export" but not "backup"
+    $apid = "";
+    $trid = null;
+    $alid = null;
     if ($export == "export") {
-        $trid = $_GET["trid"];
-        $alid = $_GET["alid"];
-        $year = $_GET["year"];
-        $apid = $_GET["id"];
+        $trid = $_GET["trid"] ?? null;
+        $alid = $_GET["alid"] ?? null;
+        $apid = $_GET["id"] ?? "";
     }
     $fid = false;
 } else {
@@ -79,6 +81,22 @@ if (!$uid || empty($uid)) {
         // default to demo mode if not
         $uid = $OF_DEMO_UID;
     }
+}
+
+/**
+ * Format a value as a CSV field: quote it if it contains a delimiter, quote or
+ * line break, and double any quotes inside it.
+ *
+ * @param $value string|int|null
+ * @param $alwaysQuote bool Quote the field even if it does not need it
+ * @return string
+ */
+function csvField($value, $alwaysQuote = false) {
+    $value = (string)$value;
+    if (!$alwaysQuote && strpbrk($value, "\",\r\n") === false) {
+        return $value;
+    }
+    return '"' . str_replace('"', '""', $value) . '"';
 }
 
 $params = [];
@@ -145,7 +163,8 @@ SQL;
 
 // Add filters, if any
 if ($export != "backup" && !$route) {
-    $sql .= getFilterString($dbh, $_POST);
+    // Exports are plain GET downloads, so their filters arrive in the query string.
+    $sql .= getFilterString($dbh, $export ? $_GET : $_POST);
 }
 
 if ($fid && $fid != "0") {
@@ -214,16 +233,13 @@ foreach ($sth as $row) {
     $al_code = format_alcode($row["al_iata"], $row["al_icao"], $row["mode"]);
 
     if ($export == "export" || $export == "backup") {
-        $note = "\"$note\"";
         $src_time = $row["src_time"]
             // Pad time with space if it's known
             ? " " . $row["src_time"]
             : "";
 
-        $rows[] = sprintf(
-            "%s%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
-            $row["src_date"],
-            $src_time,
+        $fields = [
+            $row["src_date"] . $src_time,
             $src_code,
             $dst_code,
             $row["code"],
@@ -237,12 +253,15 @@ foreach ($sth as $row) {
             $row["name"],
             $row["registration"],
             $row["trid"],
-            $note,
             $src_apid,
             $dst_apid,
             $row["alid"],
             $row["plid"]
-        );
+        ];
+        $fields = array_map('csvField', $fields);
+        // The note has always been quoted, keep that for existing consumers
+        array_splice($fields, 14, 0, [csvField($note, true)]);
+        $rows[] = implode(",", $fields);
 
         continue;
     }

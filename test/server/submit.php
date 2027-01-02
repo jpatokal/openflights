@@ -221,7 +221,19 @@ class CSVExportFlightTest extends WebTestCase {
         $this->assertText($flight2["class"] . ",");
         $this->assertText($flight2["reason"] . ",");
         $this->assertText($flight2["registration"] . ",");
-        $this->assertText($flight2["note"]); // may or may not be quote-wrapped
+        // The note contains a comma and a quote, so it must be quoted and escaped
+        // for the row to parse back into the right columns.
+        $found = false;
+        foreach (preg_split('/\r\n|\n/', $msg) as $line) {
+            $fields = str_getcsv($line, ",", '"', "");
+            if (($fields[3] ?? null) === $flight2["number"]) {
+                $found = true;
+                $this->assertCount(19, $fields, "Exported row has one field per column");
+                $this->assertSame($flight2["note"], $fields[14], "Note survives a CSV round trip");
+                $this->assertSame($flight2["registration"], $fields[12]);
+            }
+        }
+        $this->assertTrue($found, "Edited flight is in the export");
         $this->assertText($flight2["src_apid"] . ",");
         $this->assertText($flight2["dst_apid"] . ",");
         $this->assertText($flight2["alid"] . ",");
