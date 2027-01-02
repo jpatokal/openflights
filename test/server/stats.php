@@ -8,6 +8,77 @@ include_once dirname(__FILE__) . '/config.php';
 $fid = null; // global for newly added flight
 
 /**
+ * View private profile stats with the guest password
+ */
+class CheckPrivateGuestPasswordStats extends WebTestCase {
+    public function test() {
+        global $webroot, $settings, $flight2;
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $original = $sth->fetch();
+
+        try {
+            $sth = $dbh->prepare("UPDATE users SET public='N', guestpw = ? WHERE name = ?");
+            $sth->execute([$settings["guestpw"], $settings["name"]]);
+
+            $stats = $this->post($webroot . "php/stats.php", [
+                "user" => $settings["name"],
+                "guestpw" => $settings["guestpw"],
+            ]);
+            $json = json_decode($stats, true);
+            $this->assertIsArray($json, "Stats response is JSON");
+            $this->assertArrayNotHasKey("error", $json, "Guest password grants access");
+            $this->assertArrayHasKey("by_class", $json, "Full breakdowns are exposed");
+            $this->assertSame(
+                $flight2["class"],
+                $json["by_class"][0]["class"],
+                "Class breakdown matches the guest's flight"
+            );
+        } finally {
+            $sth = $dbh->prepare("UPDATE users SET public = ?, guestpw = ? WHERE name = ?");
+            $sth->execute([$original["public"], $original["guestpw"], $settings["name"]]);
+        }
+    }
+}
+
+/**
+ * Private profile stats reject a wrong guest password
+ */
+class CheckPrivateWrongGuestPasswordStats extends WebTestCase {
+    public function test() {
+        global $webroot, $settings;
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $original = $sth->fetch();
+
+        try {
+            $sth = $dbh->prepare("UPDATE users SET public='N', guestpw = ? WHERE name = ?");
+            $sth->execute([$settings["guestpw"], $settings["name"]]);
+
+            $stats = $this->post($webroot . "php/stats.php", [
+                "user" => $settings["name"],
+                "guestpw" => "incorrect",
+            ]);
+            $json = json_decode($stats, true);
+            $this->assertIsArray($json, "Stats response is JSON");
+            $this->assertArrayHasKey("error", $json, "Wrong password is rejected");
+            $this->assertStringContainsString(
+                "password-protected",
+                $json["error"],
+                "Error explains the profile is password-protected"
+            );
+        } finally {
+            $sth = $dbh->prepare("UPDATE users SET public = ?, guestpw = ? WHERE name = ?");
+            $sth->execute([$original["public"], $original["guestpw"], $settings["name"]]);
+        }
+    }
+}
+
+/**
  * Check Analyse stats
  */
 class CheckAnalyseStats extends WebTestCase {

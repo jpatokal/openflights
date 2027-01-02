@@ -193,6 +193,36 @@ class CheckLoggedInFullUserMap extends WebTestCase {
 }
 
 /**
+ * The signed-in owner's map response exposes their own privacy settings so the
+ * mobile account sheet can prefill them.
+ */
+class LoggedInProfileSettingsMap extends WebTestCase {
+    public function test() {
+        global $webroot, $settings;
+
+        assert_login($this);
+
+        $dbh = db_connect();
+        $sth = $dbh->prepare("SELECT public, guestpw FROM users WHERE name = ?");
+        $sth->execute([$settings["name"]]);
+        $row = $sth->fetch();
+
+        $map = $this->post($webroot . "php/map.php", ["param" => "true"]);
+        $data = json_decode($map, true);
+        $this->assertIsArray($data, "Map response is JSON");
+
+        $stats = $data["stats"];
+        $this->assertSame("O", $stats["public"], "Own flights always have full access");
+        $this->assertSame($row["public"], $stats["profile_public"], "Own privacy setting");
+        $this->assertSame(
+            !empty($row["guestpw"]),
+            $stats["guestpw_set"],
+            "Own guest password presence"
+        );
+    }
+}
+
+/**
  * Filtering: year, airline, mode, class, trip and advanced filters must all
  * narrow the map stats, flight pairs and airports, and each filter must
  * constrain the options offered for the *other* filters.

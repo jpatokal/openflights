@@ -20,6 +20,7 @@ const layoutTests = require("./tests/layout");
 const adsTests = require("./tests/ads");
 const authTests = require("./tests/auth");
 const tripitTests = require("./tests/tripit");
+const userTests = require("./tests/user");
 
 const APP_URL = (
   process.env.OPENFLIGHTS_URL || "http://localhost:8007/"
@@ -142,6 +143,7 @@ async function main() {
       state: {},
       canReset: RESET,
       browser,
+      appUrl: APP_URL,
       mobileUrl: MOBILE_URL,
     };
 
@@ -212,6 +214,15 @@ async function main() {
           await runTest(test, ctx, summary);
         }
       }
+    }
+
+    console.log("\nOther users");
+    for (const test of userTests) {
+      if (test.skip && test.skip(ctx)) {
+        skipTest(test, "not applicable", summary);
+        continue;
+      }
+      await runTest(test, ctx, summary);
     }
 
     const total = summary.pass + summary.fail + summary.skip;

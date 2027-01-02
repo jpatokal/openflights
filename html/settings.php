@@ -178,7 +178,7 @@ if ($type == "signup") {
                 condArrOut($settings, 'public', 'Y', 'CHECKED');
                 ?> ><label for="privacyY"><?php echo _("Public"); ?></label><br>
               <input type="radio" id="privacyO" name="privacy" value="O" onClick="JavaScript:changePrivacy('O')" <?php
-                condArrOut($settings, 'public', '0', 'CHECKED');
+                condArrOut($settings, 'public', 'O', 'CHECKED');
                 ?> ><label for="privacyO"><?php echo _("Open"); ?></label><br>
             </td>
             <td class="desc">

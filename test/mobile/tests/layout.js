@@ -80,6 +80,8 @@ async function layoutState(page) {
       filterPanel: box(document.getElementById("filter-panel")),
       userChip: box(document.getElementById("user-chip")),
       loginForm: box(document.getElementById("login-form")),
+      loginBtn: box(document.getElementById("sidebar-login-btn")),
+      signup: box(document.getElementById("sidebar-signup")),
       accountSection: box(document.getElementById("sidebar-account")),
       brand: box(document.querySelector(".brand")),
       about: box(document.getElementById("about-link")),
@@ -97,6 +99,10 @@ async function layoutState(page) {
         .getElementById("sidebar-add-flight")
         .textContent.trim(),
       summary: box(document.getElementById("sidebar-summary")),
+      accountStatus: box(document.getElementById("sidebar-account-status")),
+      segmentsRow: box(
+        document.querySelector("#sidebar-summary .sidebar-summary__row")
+      ),
       sidebarHeadings: Array.from(document.querySelectorAll(".app-header h3"))
         .filter((el) => getComputedStyle(el).display !== "none")
         .map((el) => el.textContent.trim()),
@@ -248,20 +254,16 @@ module.exports = [
         );
         h.assert(p.sidebar.top === 0, "the sidebar starts at the top");
         h.assert(
-          p.sidebar.height >= p.viewport.height - 1,
-          "the sidebar is full height"
+          Math.abs(p.sidebar.height - p.map.height) <= 2,
+          "the sidebar has the same height as the map pane"
         );
         h.assert(
-          Math.abs(p.main.right - p.sidebar.left) <= 2,
-          "the workspace ends at the sidebar"
-        );
-        h.assert(
-          p.main.bottom <= p.viewport.height,
-          "the workspace stays inside the viewport"
+          Math.abs(p.sidebar.bottom - p.map.bottom) <= 2,
+          "the sidebar ends with the map pane"
         );
         h.assert(
           p.map.display !== "none" && p.map.height > 400,
-          "the map is visible and fills the workspace"
+          "the map is visible"
         );
         h.assert(
           p.mapSize && p.mapSize[1] > 0,
@@ -288,23 +290,59 @@ module.exports = [
           "the filter controls start hidden behind the Filter button"
         );
 
-        // Signed out: the inline login form replaces the Login chip and sits
-        // at the top of the sidebar, above the Filter button.
+        // Signed out: Log in and Sign up share a row at the top of the sidebar;
+        // the username/password boxes live in the dialog instead.
         h.assert(
-          !p.loginForm.hidden && p.loginForm.height > 0,
-          "the login form is shown inline in the sidebar"
+          !p.loginBtn.hidden && p.loginBtn.height > 0,
+          "the Log in button is shown in the sidebar"
         );
         h.assert(
-          p.loginForm.left >= p.sidebar.left,
-          "the login form lives in the sidebar"
+          p.loginBtn.left >= p.sidebar.left,
+          "the Log in button lives in the sidebar"
         );
         h.assert(
-          p.loginForm.top < p.filterToggle.top,
-          "the login form is above the Filter button"
+          !p.signup.hidden && p.signup.height > 0,
+          "the Sign up button is shown in the sidebar"
         );
         h.assert(
-          p.loginForm.top < p.summary.top,
-          "the login form is at the top of the sidebar"
+          Math.abs(p.loginBtn.top - p.signup.top) <= 2 &&
+            p.loginBtn.left < p.signup.left,
+          "Log in and Sign up are in the same row"
+        );
+        h.assert(
+          p.loginBtn.top < p.filterToggle.top,
+          "the account buttons are above the Filter button"
+        );
+        h.assert(
+          p.loginBtn.top < p.summary.top,
+          "the account buttons are at the top of the sidebar"
+        );
+        const inlineLogin = await page.evaluate(() => ({
+          formInSidebar: document
+            .getElementById("sidebar-account")
+            .contains(document.getElementById("login-form")),
+          usernameHeight: Math.round(
+            document.getElementById("login-username").getBoundingClientRect()
+              .height
+          ),
+          passwordHeight: Math.round(
+            document.getElementById("login-password").getBoundingClientRect()
+              .height
+          ),
+        }));
+        h.assert(
+          !inlineLogin.formInSidebar,
+          "the login form is not inline in the sidebar"
+        );
+        h.assertEqual(
+          inlineLogin.usernameHeight,
+          0,
+          "no username box is shown until the dialog opens"
+        );
+        h.assertEqual(
+          inlineLogin.passwordHeight,
+          0,
+          "no password box is shown until the dialog opens"
         );
         h.assertEqual(
           p.userChip.display,
@@ -343,7 +381,7 @@ module.exports = [
           "the add control is labelled Add flight"
         );
         h.assert(
-          p.loginForm.top < p.summary.top &&
+          p.loginBtn.top < p.summary.top &&
             p.summary.top < p.filterToggle.top &&
             p.filterToggle.top < p.overviewBtn.top &&
             p.overviewBtn.top < p.flightsBtn.top,
@@ -353,6 +391,33 @@ module.exports = [
           p.accountSection.borderTop === "0px" && p.summary.borderTop !== "0px",
           "a divider separates the account block from the stats"
         );
+        h.assert(
+          !p.accountStatus.hidden &&
+            p.accountStatus.height > 0 &&
+            p.accountStatus.left >= p.sidebar.left,
+          "the signed-out demo disclaimer is in the sidebar stats section"
+        );
+        h.assert(
+          p.accountStatus.top < p.segmentsRow.top,
+          "the demo disclaimer sits above the Segments display"
+        );
+        const statusInfo = await page.evaluate(() => ({
+          text: document
+            .getElementById("sidebar-account-status")
+            .textContent.trim(),
+          inAccount: document
+            .getElementById("sidebar-account")
+            .contains(document.getElementById("sidebar-account-status")),
+        }));
+        h.assertEqual(
+          statusInfo.text,
+          "Not signed in — showing demo data.",
+          "the disclaimer text explains demo mode"
+        );
+        h.assert(
+          !statusInfo.inAccount,
+          "the disclaimer is no longer in the account block"
+        );
 
         const authButtons = await page.evaluate(() => {
           const style = (el) => {
@@ -361,16 +426,15 @@ module.exports = [
             return {
               bg: s.backgroundColor,
               color: s.color,
+              top: Math.round(r.top),
               width: Math.round(r.width),
               height: Math.round(r.height),
               primary: el.classList.contains("btn--primary"),
             };
           };
           return {
-            login: style(
-              document.querySelector('#login-form button[type="submit"]')
-            ),
-            signup: style(document.querySelector("#sidebar-signup .btn")),
+            login: style(document.getElementById("sidebar-login-btn")),
+            signup: style(document.getElementById("sidebar-signup")),
           };
         });
         h.assert(
@@ -378,13 +442,38 @@ module.exports = [
           "Sign up is not highlighted like Log in"
         );
         h.assert(
-          !authButtons.signup.primary,
-          "Sign up uses the plain button style"
+          authButtons.login.primary && !authButtons.signup.primary,
+          "Log in is primary and Sign up uses the plain button style"
         );
         h.assert(
           Math.abs(authButtons.login.width - authButtons.signup.width) <= 2 &&
-            Math.abs(authButtons.login.height - authButtons.signup.height) <= 2,
-          "Log in and Sign up have the same button size"
+            Math.abs(authButtons.login.height - authButtons.signup.height) <=
+              2 &&
+            Math.abs(authButtons.login.top - authButtons.signup.top) <= 1,
+          "Log in and Sign up are equal-sized buttons in one row"
+        );
+
+        // The Log in button opens the same dialog as the mobile Login chip.
+        await h.click(page, "#sidebar-login-btn");
+        await page.waitForSelector("#user-sheet:not([hidden])", {
+          timeout: 10000,
+        });
+        const dialog = await page.evaluate(() => ({
+          title: document.getElementById("user-sheet-title").textContent.trim(),
+          userVisible:
+            document.getElementById("login-username").getBoundingClientRect()
+              .height > 0,
+          passVisible:
+            document.getElementById("login-password").getBoundingClientRect()
+              .height > 0,
+        }));
+        h.assertEqual(dialog.title, "Login", "the dialog is the login dialog");
+        h.assert(dialog.userVisible, "the dialog shows the username field");
+        h.assert(dialog.passVisible, "the dialog shows the password field");
+        await h.click(page, "#sheet-close");
+        await page.waitForFunction(
+          () => document.getElementById("user-sheet").hidden,
+          { timeout: 10000 }
         );
       } finally {
         await leaveLarge(page);
@@ -439,6 +528,16 @@ module.exports = [
         h.assert(
           flights.map.bottom <= flights.flights.top + 2,
           "the map sits above the lower pane"
+        );
+        h.assert(
+          Math.abs(flights.sidebar.height - flights.map.height) <= 2 &&
+            flights.sidebar.bottom <= flights.lower.top + 2,
+          "the sidebar matches the map height and ends above the lower pane"
+        );
+        h.assert(
+          flights.lower.left === 0 &&
+            Math.abs(flights.lower.width - flights.viewport.width) <= 1,
+          "the flights pane spans the full screen width"
         );
         h.assert(
           flights.map.height < base.map.height,
@@ -598,6 +697,9 @@ module.exports = [
               "#view-overview .view__scroll-body > .card"
             )
           );
+          const scrollBody = document.querySelector(
+            "#view-overview .view__scroll-body"
+          );
           return {
             summary: getComputedStyle(
               document.querySelector("#view-overview .overview-summary")
@@ -605,6 +707,9 @@ module.exports = [
             visible: cards.filter(
               (el) => getComputedStyle(el).display !== "none"
             ).length,
+            columns: getComputedStyle(scrollBody)
+              .gridTemplateColumns.trim()
+              .split(/\s+/).length,
           };
         });
         h.assertEqual(
@@ -615,6 +720,11 @@ module.exports = [
         h.assert(
           overviewCards.visible > 1,
           "the remaining desktop Overview cards are still shown"
+        );
+        h.assertEqual(
+          overviewCards.columns,
+          3,
+          "the desktop Overview lays out cards in three columns"
         );
 
         // Closing the lower pane gives the map its space back.

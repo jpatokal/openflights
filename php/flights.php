@@ -4,6 +4,8 @@ include_once 'locale.php';
 
 $uid = $_SESSION["uid"];
 $export = $_GET["export"] ?? false;
+$user = $_POST["user"] ?? ($_GET["user"] ?? null);
+$guestpw = $_POST["guestpw"] ?? ($_GET["guestpw"] ?? null);
 if ($export) {
     if (!$uid || empty($uid)) {
         exit(_("You must be logged in to export."));
@@ -35,6 +37,33 @@ include_once 'filter.php';
 include_once 'db_pdo.php';
 
 $units = $_SESSION["units"];
+
+// Viewing another user's flight log takes precedence over the session user,
+// otherwise a logged-in visitor could see their own flights by mistake.
+if ($user && $user != "0") {
+    $sth = $dbh->prepare(
+        "SELECT uid, public, IF(guestpw = ?, 'Y', 'N') AS pwmatch FROM users WHERE name = ?"
+    );
+    $sth->execute([$guestpw, $user]);
+    $row = $sth->fetch();
+    $allowed = false;
+    if ($row) {
+        // Detailed flights are only available for Open profiles or a Private
+        // profile unlocked with the correct guest password.
+        $allowed =
+            $row["public"] == "O" ||
+            ($row["public"] == "N" && $row["pwmatch"] == "Y");
+    }
+    if (!$allowed) {
+        if ($export) {
+            exit(_("This user's flights are not available."));
+        }
+        header("Content-type: application/json; charset=utf-8");
+        echo json_encode([]);
+        exit;
+    }
+    $uid = $row["uid"];
+}
 
 // Logged in?
 if (!$uid || empty($uid)) {
