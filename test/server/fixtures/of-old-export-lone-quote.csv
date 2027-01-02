@@ -1,0 +1,5 @@
+Date,From,To,Flight_Number,Airline,Distance,Duration,Seat,Seat_Type,Class,Reason,Plane,Registration,Trip,Note,From_OID,To_OID,Airline_OID,Plane_OID
+2019-03-01 08:05:00,SIN,NRT,SQ12,Singapore Airlines,3312,06:45,,W,C,B,,9V-SKA,,"Seat pitch 34"",3316,2279,4435,
+2019-03-09 11:10:00,NRT,SIN,SQ11,Singapore Airlines,3312,07:20,42K,W,Y,L,,9V-SKB,,"Plain note",2279,3316,4435,
+2020-01-15 23:55:00,LHR,JFK,BA117,British Airways,3451,08:05,1A,A,F,B,,,,"",507,3797,1355,
+2022-11-11 06:00:00,SYD,MEL,QF401,Qantas,439,01:35,23C,A,Y,C,,,,"Last one",3361,3339,4089,

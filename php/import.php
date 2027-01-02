@@ -69,6 +69,33 @@ function nbsp_trim($string) {
 }
 
 /**
+ * Parse CSV data into an array of rows, one flight per line.
+ *
+ * @param $data string Contents of the CSV file
+ * @return array Rows, each an array of 19 or more cells
+ */
+function parse_csv($data) {
+    // PHP only ends a line at LF, so a file with CR line endings would be
+    // read as a header and nothing else
+    if (strpos($data, "\n") === false) {
+        $data = str_replace("\r", "\n", $data);
+    }
+
+    $rows = [];
+    foreach (preg_split('/(?<=\n)/', $data, -1, PREG_SPLIT_NO_EMPTY) as $line) {
+        $row = str_getcsv($line, ",", '"', "\\");
+        // A blank line, or a row of nothing but commas, as a spreadsheet
+        // writes an empty row, is not a flight
+        if (trim(implode("", $row)) === "") {
+            continue;
+        }
+        // A row may stop at the last cell it has a value for
+        $rows[] = array_pad($row, 19, "");
+    }
+    return $rows;
+}
+
+/**
  * Validate date field.
  *
  * @param $dbh PDO OpenFlights DB handler
@@ -127,6 +154,11 @@ function check_airport($dbh, $code, $name) {
             break;
 
         default:
+            // Nothing to match against: the search below would become
+            // LIKE '%' and "match" an arbitrary airport
+            if ((string)$name === "") {
+                return [null, $code, "#faa"];
+            }
             $params = [$name . '%'];
             $sql .= "name LIKE ?";
             break;
@@ -320,6 +352,102 @@ function check_trip($dbh, $uid, $trid = "") {
     return [$trid, $color];
 }
 
+/**
+ * Insert one parsed and validated flight, adding its plane and airline first if they are new.
+ *
+ * @param $dbh PDO OpenFlights DB handler
+ * @param $uid string User ID
+ * @param $flight array The row's values, as collected by the parsing loop
+ * @return string|false ID of the new flight, or false if the database refused it
+ */
+function import_flight($dbh, $uid, $flight) {
+    extract($flight);
+
+    // TODO: stop using a magic number; swap to const
+    // Do we need a new plane?
+    if ($plid == -1) {
+        // The file was parsed before anything was added, so an earlier row of
+        // the same file may have added this plane since
+        $sth = $dbh->prepare("SELECT plid FROM planes WHERE name = ?");
+        $sth->execute([$plane]);
+        $dbrow = $sth->fetch();
+        if ($dbrow) {
+            $plid = $dbrow["plid"];
+        } else {
+            $sql = "INSERT INTO planes(name) VALUES(?)";
+            $sth = $dbh->prepare($sql);
+            if (!$sth->execute([$plane])) {
+                return false;
+            }
+            $plid = $dbh->lastInsertId();
+            // TODO: localise?
+            print "Plane:" . $plane . " ";
+        }
+    }
+
+    // TODO: stop using a magic number; swap to const
+    // Do we need a new airline?
+    if ($alid == -2) {
+        // Last-ditch effort to check through non-IATA airlines
+        $sql = "SELECT alid FROM airlines WHERE name = ? OR alias = ?";
+        $sth = $dbh->prepare($sql);
+        $sth->execute([$airline, $airline]);
+        $dbrow = $sth->fetch();
+        if ($dbrow) {
+            // Found it
+            $alid = $dbrow["alid"];
+        } else {
+            $sql = "INSERT INTO airlines(name, uid) VALUES(?, ?)";
+            $sth = $dbh->prepare($sql);
+            if (!$sth->execute([$airline, $uid])) {
+                return false;
+            }
+            $alid = $dbh->lastInsertId();
+            // TODO: localise?
+            print "Airline:" . $airline . " ";
+        }
+    }
+
+    // Hack to record X-Y and Y-X flights as same in DB
+    $flip = ($src_apid > $dst_apid);
+    [$src_apid, $dst_apid] = flip($src_apid, $dst_apid, $flip);
+    $opp = $flip ? "Y" : "N";
+
+    // And now the flight
+    $sql = <<<SQL
+        INSERT INTO flights(uid, src_apid, src_date, src_time, dst_apid, duration, distance,
+            registration, code, seat, seat_type, class, reason, note, plid, alid, trid, upd_time, opp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)
+    SQL;
+    $params = [
+        $uid,
+        $src_apid,
+        $src_date,
+        $src_time != "" ? $src_time : null,
+        $dst_apid,
+        $duration,
+        $distance,
+        $planeRegistration,
+        $flightNumber,
+        $seatNumber,
+        POS_MAP[$seatPos],
+        CLASS_MAP[$seatClass],
+        REASON_MAP[$seatReason],
+        $comment,
+        $plid ?: null,
+        $alid,
+        $trid ?: null,
+        $opp
+    ];
+    $sth = $dbh->prepare($sql);
+    if (!$sth->execute($params)) {
+        return false;
+    }
+    $fid = $dbh->lastInsertId();
+    print $id . " ";
+    return $fid;
+}
+
 function die_nicely($msg) {
     print $msg . "<br><br>"
         . "<input type='button' value='" . _("Upload again") . "' title='"
@@ -383,13 +511,13 @@ switch ($fileType) {
             die_nicely(_("Sorry, the filename must end in '.csv'."));
         }
 
-        $csvFile = file($uploadFile);
-        if (!$csvFile) {
+        $csvData = file_get_contents($uploadFile);
+        if (!$csvData) {
             die_nicely(_("Unable to open CSV file."));
         }
 
         // Convert the whole file into a giant array
-        $rows = array_map('str_getcsv', $csvFile);
+        $rows = parse_csv($csvData);
         break;
 
     default:
@@ -440,6 +568,9 @@ $fatal = [
     'date' => false,
     'trip' => false,
 ];
+
+// Flights that passed parsing, to be inserted once the whole file has
+$pending = [];
 
 $count = 0;
 foreach ($rows as $row) {
@@ -747,78 +878,30 @@ foreach ($rows as $row) {
             break;
 
         case _("Import"):
-            // TODO: stop using a magic number; swap to const
-            // Do we need a new plane?
-            if ($plid == -1) {
-                $sql = "INSERT INTO planes(name) VALUES(?)";
-                $sth = $dbh->prepare($sql);
-                if (!$sth->execute([$plane])) {
-                    die('0;' .  _('Adding new plane failed.'));
-                }
-                $plid = $dbh->lastInsertId();
-                // TODO: localise?
-                print "Plane:" . $plane . " ";
-            }
-
-            // TODO: stop using a magic number; swap to const
-            // Do we need a new airline?
-            if ($alid == -2) {
-                // Last-ditch effort to check through non-IATA airlines
-                $sql = "SELECT alid FROM airlines WHERE name = ? OR alias = ?";
-                $sth = $dbh->prepare($sql);
-                $sth->execute([$airline, $airline]);
-                $dbrow = $sth->fetch();
-                if ($dbrow) {
-                    // Found it
-                    $alid = $dbrow["alid"];
-                } else {
-                    $sql = "INSERT INTO airlines(name, uid) VALUES(?, ?)";
-                    $sth = $dbh->prepare($sql);
-                    if (!$sth->execute([$airline, $uid])) {
-                        die('0;' .  _('Adding new airline failed.'));
-                    }
-                    $alid = $dbh->lastInsertId();
-                    // TODO: localise?
-                    print "Airline:" . $airline . " ";
-                }
-            }
-
-            // Hack to record X-Y and Y-X flights as same in DB
-            $flip = ($src_apid > $dst_apid);
-            [$src_apid, $dst_apid] = flip($src_apid, $dst_apid, $flip);
-            $opp = $flip ? "Y" : "N";
-
-            // And now the flight
-            $sql = <<<SQL
-                INSERT INTO flights(uid, src_apid, src_date, src_time, dst_apid, duration, distance,
-                    registration, code, seat, seat_type, class, reason, note, plid, alid, trid, upd_time, opp)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)
-SQL;
-            $params = [
-                $uid,
-                $src_apid,
-                $src_date,
-                $src_time != "" ? $src_time : null,
-                $dst_apid,
-                $duration,
-                $distance,
-                $planeRegistration,
-                $flightNumber,
-                $seatNumber,
-                POS_MAP[$seatPos],
-                CLASS_MAP[$seatClass],
-                REASON_MAP[$seatReason],
-                $comment,
-                $plid ?: null,
-                $alid,
-                $trid ?: null,
-                $opp
-            ];
-            $sth = $dbh->prepare($sql);
-            if (!$sth->execute($params)) {
-                die('0;' .  _('Importing flight failed.'));
-            }
-            print $id . " ";
+            // Nothing is written yet: a later row may still turn out to be unusable,
+            // and half a file in the database is worse than none, because uploading
+            // the corrected file again would then duplicate the flights already added.
+            $pending[] = compact(
+                'id',
+                'src_apid',
+                'dst_apid',
+                'src_date',
+                'src_time',
+                'duration',
+                'distance',
+                'planeRegistration',
+                'flightNumber',
+                'seatNumber',
+                'seatPos',
+                'seatClass',
+                'seatReason',
+                'comment',
+                'plane',
+                'plid',
+                'airline',
+                'alid',
+                'trid'
+            );
             break;
     }
 }
@@ -905,6 +988,32 @@ if ($action == _("Upload")) {
     <?php
 }
 if ($action == _("Import")) {
+    if ($status === "disabled") {
+        // The preview disables the Import button for files like this, but the file or the
+        // database may have changed since, and the request can be sent without the button
+        die_nicely(
+            "<b>" . _("Nothing was imported.") . "</b> "
+            . _("The file contains flights that cannot be imported. Please upload it again to see which ones.")
+        );
+    }
+    $imported = [];
+    foreach ($pending as $flight) {
+        $fid = import_flight($dbh, $uid, $flight);
+        if ($fid === false) {
+            // The flights table has no transactions to roll back, so take this
+            // file's flights out again: the user will upload the corrected file
+            foreach (array_chunk($imported, 1000) as $fids) {
+                $marks = implode(",", array_fill(0, count($fids), "?"));
+                $sth = $dbh->prepare("DELETE FROM flights WHERE uid = ? AND fid IN ($marks)");
+                $sth->execute(array_merge([$uid], $fids));
+            }
+            die_nicely(
+                "<br><b>" . _("Nothing was imported.") . "</b> "
+                . sprintf(_("The database did not accept flight %s."), htmlspecialchars((string)$flight["id"]))
+            );
+        }
+        $imported[] = $fid;
+    }
     print "<br><h4>" . _("Flights successfully imported.") . "</h4><br>";
     print "<input type='button' value='" .
         _("Import more flights") . "' onClick='javascript:window.location=\"/html/import\"'>";
