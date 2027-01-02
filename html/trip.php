@@ -58,7 +58,7 @@ if ($trid) {
                     . _("Private (visible only to you)"); ?><br>
           <input type="radio" name="privacy" value="Y" <?php condArrOut($trip, "public", "Y", "CHECKED"); echo ">"
                     . _("Public (map and stats shared)"); ?><br>
-          <input type="radio" name="privacy" value="O" <?php condArrOut($trip, "public", "0", "CHECKED"); echo ">"
+          <input type="radio" name="privacy" value="O" <?php condArrOut($trip, "public", "O", "CHECKED"); echo ">"
                     . _("Open (all flight data shared)"); ?></td>
         </tr>
         <tr>
