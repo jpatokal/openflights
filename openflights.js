@@ -891,14 +891,21 @@ function drawAirport(
 }
 
 /**
+ * Encode text so it can be used as a string argument inside a single-quoted
+ * onclick attribute. encodeURI leaves apostrophes alone, and every one of them
+ * has to go: "Xi'an Xianyang, Xi'an" has two.
+ * @param str {string}
+ * @returns {string}
+ */
+function encodeURIQuote(str) {
+  return encodeURI(str).replace(/'/g, "&apos;");
+}
+
+/**
  * Run when the user clicks on an airport marker
  * @param airport
  */
 function onAirportSelect(airport) {
-  function encodeURIQuote(str) {
-    return encodeURI(str).replace("'", "&apos;");
-  }
-
   apid = airport.attributes.apid;
   var code = airport.attributes.code;
   var coreid = airport.attributes.coreid;
@@ -1053,35 +1060,37 @@ function onAirportUnselect(airport) {
  * @param param
  */
 function xmlhttpPost(strURL, id, param) {
-  var self = this;
   var query = "";
 
   if (!initializing) {
     closeNews();
   }
 
-  // Won't support ancient IE. Chances are they can't load the site anyway...
-  self.xmlHttpReq = new XMLHttpRequest();
-  self.xmlHttpReq.open("POST", strURL, true);
-  self.xmlHttpReq.setRequestHeader(
+  // One request object per call. This used to be stored on `this`, which is the
+  // window here, so all calls shared a single object: when two requests
+  // overlapped, the first one's handler looked at the second request and its
+  // response was dropped or parsed as the wrong type.
+  const xmlHttpReq = new XMLHttpRequest();
+  xmlHttpReq.open("POST", strURL, true);
+  xmlHttpReq.setRequestHeader(
     "Content-Type",
     "application/x-www-form-urlencoded"
   );
-  self.xmlHttpReq.onreadystatechange = function () {
+  xmlHttpReq.onreadystatechange = function () {
     // 4 means "request finished and response is ready"
-    if (self.xmlHttpReq.readyState != 4) {
+    if (xmlHttpReq.readyState != 4) {
       return;
     }
     // TODO: Localised response? But also, probably just "Not logged in, aborting" based on usages
-    if (self.xmlHttpReq.responseText.substring(0, 13) == "Not logged in") {
-      logout(self.xmlHttpReq.responseText);
+    if (xmlHttpReq.responseText.substring(0, 13) == "Not logged in") {
+      logout(xmlHttpReq.responseText);
       return;
     }
     if (strURL == URL_FLIGHTS) {
       switch (param) {
         case "COPY":
         case "EDIT":
-          editFlight(self.xmlHttpReq.responseText, param);
+          editFlight(xmlHttpReq.responseText, param);
           break;
 
         case "RELOAD":
@@ -1091,12 +1100,12 @@ function xmlhttpPost(strURL, id, param) {
 
         case "MAP":
         default:
-          listFlights(self.xmlHttpReq.responseText, unescape(param), id);
+          listFlights(xmlHttpReq.responseText, unescape(param), id);
           break;
       }
       showLoadingAnimation(false);
     } else if (strURL == URL_GETCODE) {
-      const resp = JSON.parse(self.xmlHttpReq.responseText);
+      const resp = JSON.parse(xmlHttpReq.responseText);
       var cols;
       // Hack the old format back in (for now)
       if (resp.length) {
@@ -1167,11 +1176,11 @@ function xmlhttpPost(strURL, id, param) {
           break;
       }
     } else if (strURL == URL_LOGIN) {
-      login(self.xmlHttpReq.responseText, param);
+      login(xmlHttpReq.responseText, param);
     } else if (strURL == URL_LOGOUT) {
-      logout(self.xmlHttpReq.responseText);
+      logout(xmlHttpReq.responseText);
     } else if (strURL == URL_MAP || strURL == URL_ROUTES) {
-      var str = self.xmlHttpReq.responseText;
+      var str = xmlHttpReq.responseText;
       // TODO: Localise
       if (str.substring(0, 6) == "Signup") {
         window.location = "/html/settings?new=yes&vbulletin=true";
@@ -1218,13 +1227,13 @@ function xmlhttpPost(strURL, id, param) {
         }
       }
     } else if (strURL == URL_STATS) {
-      showStats(self.xmlHttpReq.responseText);
+      showStats(xmlHttpReq.responseText);
       showLoadingAnimation(false);
     } else if (strURL == URL_TOP10) {
-      showTop10(self.xmlHttpReq.responseText);
+      showTop10(xmlHttpReq.responseText);
       showLoadingAnimation(false);
     } else if (strURL == URL_SUBMIT) {
-      var result = self.xmlHttpReq.responseText.split(";"),
+      var result = xmlHttpReq.responseText.split(";"),
         code = result[0],
         text = result[1];
       if (getCurrentPane() == "multiinput") {
@@ -1597,7 +1606,7 @@ function xmlhttpPost(strURL, id, param) {
       }
   }
   // alert(strURL + ":" + query);
-  self.xmlHttpReq.send(query);
+  xmlHttpReq.send(query);
 }
 
 /**
@@ -2064,7 +2073,7 @@ function updateMap(str, url) {
       '","' +
       coreid +
       '", "' +
-      encodeURI(desc) +
+      encodeURIQuote(desc) +
       // TODO: alt text
       "\");'><img src='/img/icon_copy.png' width=16 height=16 title='" +
       title +
@@ -2919,6 +2928,11 @@ function editPointer(offset) {
  * @param idx
  */
 function preEditFlight(fid, idx) {
+  // Ask before touching the editor's state or loading anything, so that Cancel
+  // leaves the flight being edited exactly as it was
+  if (getCurrentPane() != "input" && !confirmDiscardInput("EDIT")) {
+    return;
+  }
   fidPtr = idx;
   $("b_prev").disabled = fidPtr <= 0;
   $("b_next").disabled = fidPtr >= fidList.length - 1;
@@ -2927,6 +2941,9 @@ function preEditFlight(fid, idx) {
 }
 
 function preCopyFlight(fid) {
+  if (getCurrentPane() != "input" && !confirmDiscardInput("COPY")) {
+    return;
+  }
   xmlhttpPost(URL_FLIGHTS, fid, "COPY");
 }
 
@@ -2945,7 +2962,10 @@ function editFlight(str, param) {
 
   if (getCurrentPane() != "input") {
     // EDIT -> edit, COPY -> add
-    openDetailedInput(param);
+    if (!openDetailedInput(param)) {
+      // User wants to keep the flight they were editing
+      return;
+    }
   }
 
   var flight = flights[0];
@@ -4373,6 +4393,44 @@ function clearStack() {
   }
 }
 
+/**
+ * If the user has unsaved changes in an open input pane, ask whether they can
+ * be thrown away.
+ * @param param {string} ADD, COPY or EDIT: what the pane is about to be used for
+ * @returns {boolean} true if there is nothing to lose or the user agreed
+ */
+function confirmDiscardInput(param) {
+  if (!(findPane("input") || findPane("multiinput")) || !hasChanged()) {
+    return true;
+  }
+  var msg;
+  switch (param) {
+    case "ADD":
+    case "COPY":
+      msg = gt.gettext(
+        "You are already editing a flight. OK to discard your changes and add a new flight instead?"
+      );
+      break;
+
+    case "EDIT":
+      msg = gt.gettext(
+        "You are already editing a flight. OK to discard your changes and edit this flight instead?"
+      );
+      break;
+  }
+  if (!confirm(msg)) {
+    return false;
+  }
+  // Agreed, so don't ask again when the pane is reopened
+  changed = false;
+  return true;
+}
+
+/**
+ * Opens the detailed (single flight) editor
+ * @param param {string}
+ * @returns {boolean} false if the user chose to keep the flight they were editing
+ */
 function openDetailedInput(param) {
   // Does the user already have an input pane open?
   var p = findPane("input");
@@ -4381,25 +4439,8 @@ function openDetailedInput(param) {
   }
   if (p) {
     // Have they changed it, and do they want to throw away the changes?
-    if (hasChanged()) {
-      var msg;
-      switch (param) {
-        case "ADD":
-        case "COPY":
-          msg = gt.gettext(
-            "You are already editing a flight. OK to discard your changes and add a new flight instead?"
-          );
-          break;
-
-        case "EDIT":
-          msg = gt.gettext(
-            "You are already editing a flight. OK to discard your changes and edit this flight instead?"
-          );
-          break;
-      }
-      if (!confirm(msg)) {
-        return;
-      }
+    if (!confirmDiscardInput(param)) {
+      return false;
     }
     $(paneStack[p]).style.display = "none";
     paneStack.splice(p, 1); // remove the previous "input" pane from stack
@@ -4430,6 +4471,7 @@ function openDetailedInput(param) {
   $("qsmini").style.display = "none";
   $("newairport").style.display = "inline";
   $("input_status").innerHTML = "";
+  return true;
 }
 
 /**
@@ -4653,7 +4695,7 @@ function clearFilter(refresh_all) {
   var form = document.forms["filterform"];
 
   // Do not allow trip filter to be cleared if it's set in URL
-  if (form.Trips && parseUrl()[0] == "trip") {
+  if (form.Trips && parseUrl()[0] != "trip") {
     form.Trips.selectedIndex = 0;
   }
   form.Years.selectedIndex = 0;
