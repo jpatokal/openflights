@@ -33,7 +33,7 @@ require_once "./php/site.php";
     <?php site_partial(__DIR__ . "/html/analytics.html"); ?>
   </head>
 
-  <body>
+  <body data-start-pane="<?php echo getStartPane($dbh, $_SESSION["uid"] ?? null); ?>">
 
     <div id="mainContainer">
     <div id="sideBarContentWrapper">

@@ -332,3 +332,24 @@ function flip($src, $dst, $flip) {
         $flip ? $src : $dst,
     ];
 }
+
+/**
+ * The panel a Gold or Platinum member chose in Settings to see in place of
+ * ads when the map opens.
+ *
+ * @param PDO $dbh
+ * @param int|string|null $uid Signed-in user, if any
+ * @return string "H" (Help), "A" (Analyze) or "T" (Top 10); empty for everybody else
+ */
+function getStartPane($dbh, $uid) {
+    if (!$uid) {
+        return "";
+    }
+    $sth = $dbh->prepare("SELECT elite, startpane FROM users WHERE uid = ?");
+    $sth->execute([$uid]);
+    $row = $sth->fetch();
+    if (!$row || !in_array($row["elite"], ["G", "P"], true)) {
+        return "";
+    }
+    return in_array($row["startpane"], ["A", "T"], true) ? $row["startpane"] : "H";
+}

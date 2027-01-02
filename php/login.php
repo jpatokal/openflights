@@ -20,7 +20,7 @@ if ($name) {
     // CHAP: Use a random challenge key in addition to the password
     // user_pw == MD5(challenge, db_pw)
     $sth = $dbh->prepare("
-    SELECT uid, name, email, editor, elite, units, locale
+    SELECT uid, name, email, editor, elite, units, locale, startpane
     FROM users
     WHERE
       name = :name
