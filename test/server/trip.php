@@ -116,6 +116,34 @@ class SuccessfulEditTripTest extends WebTestCase {
     }
 }
 
+/**
+ * The edit page selects the privacy the trip has: saving it with none selected
+ * would store an invalid value
+ */
+class EditTripPageShowsPrivacyTest extends WebTestCase {
+    public function test() {
+        global $webroot, $trid;
+
+        login($this);
+        // Ends with the private trip the following tests expect
+        foreach (["Y", "O", "N"] as $privacy) {
+            $params = array(
+                "trid" => $trid,
+                "type" => "EDIT",
+                "name" => "New AutoTest Trip",
+                "url" => "http://new.autotest.example",
+                "privacy" => $privacy
+            );
+            $this->post($webroot . "php/trip.php", $params);
+            $this->assertText('2;');
+
+            $html = $this->get($webroot . "html/trip.php?trid=" . $trid);
+            preg_match_all('/name="privacy" value="(.)"\s*CHECKED/', $html, $checked);
+            $this->assertSame([$privacy], $checked[1], "Selected privacy");
+        }
+    }
+}
+
 /** Check loading a private trip; it should fail */
 class CheckPrivateFullTripMap extends WebTestCase {
     public function test() {
