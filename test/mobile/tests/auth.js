@@ -160,6 +160,22 @@ module.exports = [
         "Jetstar",
         "airline inferred from flight number"
       );
+
+      // IATA codes can contain a digit: U2 is easyJet.
+      await h.setInputValue(page, "#editor-number", "");
+      await h.typeInto(page, "#editor-number", "U21234");
+      await page.waitForFunction(
+        () => /easyJet/i.test(document.getElementById("editor-airline").value),
+        { timeout: 20000 }
+      );
+
+      // The code may be set off from the number with a hyphen.
+      await h.setInputValue(page, "#editor-number", "");
+      await h.typeInto(page, "#editor-number", "QF-12");
+      await page.waitForFunction(
+        () => /Qantas/i.test(document.getElementById("editor-airline").value),
+        { timeout: 20000 }
+      );
       await h.closeEditor(page);
     },
   },
@@ -321,6 +337,109 @@ module.exports = [
       );
       h.assertEqual(future.dateItalic, "italic", "future date is italic");
       h.assertEqual(future.dateWeight, "700", "future date is bold");
+    },
+  },
+  {
+    name: "edit flight: keeps the flight in its trip",
+    async run({ page, state }) {
+      h.assert(state.marker, "the add-flight test must run first");
+
+      // Put the flight into a trip the way the classic editor would; the mobile
+      // editor has no trip field of its own.
+      const trid = await page.evaluate(async (marker) => {
+        const post = (url, params) =>
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams(params),
+          }).then((res) => res.text());
+        const created = (
+          await post("/php/trip.php", {
+            type: "NEW",
+            name: "Trip " + marker,
+            url: "",
+            privacy: "N",
+          })
+        ).split(";");
+        if (created[0] !== "1") return null;
+        const flight = JSON.parse(await post("/php/flights.php", {})).find(
+          (candidate) => candidate.note === marker
+        );
+        if (!flight) return null;
+        const saved = await post("/php/submit.php", {
+          param: "EDIT",
+          fid: flight.fid,
+          src_apid: flight.src_apid,
+          dst_apid: flight.dst_apid,
+          src_date: flight.date,
+          src_time: flight.src_time || "",
+          duration: flight.duration,
+          distance: flight.distance,
+          number: flight.code || "",
+          alid: flight.alid,
+          seat: flight.seat || "",
+          type: flight.seat_type || "",
+          class: flight.class || "",
+          reason: flight.reason || "",
+          registration: flight.registration || "",
+          plane: flight.plane || "",
+          note: flight.note,
+          mode: flight.mode,
+          trid: created[1],
+        });
+        return saved.indexOf("2;") === 0 ? created[1] : null;
+      }, state.marker);
+      h.assert(trid, "flight assigned to a new trip");
+
+      // Reload so the app knows about the trip, then edit through the UI.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await h.waitForAppReady(page);
+      await h.showFlightsView(page);
+      await h.waitForCardWith(page, state.marker);
+
+      const opened = await page.evaluate((marker) => {
+        const card = Array.from(
+          document.querySelectorAll("#flight-list .flight-card")
+        ).find((candidate) => candidate.textContent.includes(marker));
+        if (!card) return false;
+        card.click();
+        return true;
+      }, state.marker);
+      h.assert(opened, "flight card found");
+      await page.waitForSelector("#flight-editor:not([hidden])", {
+        timeout: 10000,
+      });
+
+      await page.$eval("#editor-seat", (el) => (el.value = ""));
+      await h.typeInto(page, "#editor-seat", "2B");
+      await h.click(page, "#flight-editor-form button[type=submit]");
+      await h.waitForCardWith(page, "Seat 2B");
+
+      const result = await page.evaluate(
+        async (marker, tripId) => {
+          const post = (url, params) =>
+            fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams(params),
+            }).then((res) => res.text());
+          const flight = JSON.parse(await post("/php/flights.php", {})).find(
+            (candidate) => candidate.note === marker
+          );
+          // Remove the trip again; this also takes the flight out of it.
+          await post("/php/trip.php", {
+            type: "DELETE",
+            trid: tripId,
+            name: "",
+            url: "",
+            privacy: "N",
+          });
+          return flight ? String(flight.trid) : null;
+        },
+        state.marker,
+        trid
+      );
+      h.assertEqual(result, String(trid), "trip after editing in the app");
     },
   },
   {
@@ -743,6 +862,9 @@ module.exports = [
   {
     name: "logout: returns to demo mode",
     async run({ page }) {
+      // Stand in for the password typed at login, which stays in the hidden
+      // form unless the page was reloaded in between.
+      await page.$eval("#login-password", (el) => (el.value = "leftover"));
       await h.logout(page);
       h.assertEqual(
         await page.$eval("#user-chip", (el) => el.textContent.trim()),
@@ -758,6 +880,12 @@ module.exports = [
       h.assert(
         await page.$eval("#add-flight", (el) => el.hidden),
         "FAB hidden after logout"
+      );
+      // The login form is shown again now; it must not still hold the password.
+      h.assertEqual(
+        await page.$eval("#login-password", (el) => el.value),
+        "",
+        "password field after logout"
       );
     },
   },

@@ -538,8 +538,31 @@
     return p;
   }
 
-  async function loadAll() {
-    if (state.loading) return;
+  // Only one load runs at a time. A call made while one is running is not
+  // dropped: it marks the running load as stale, and a fresh one follows it.
+  // Callers changed the filters, the login or the data before calling, so
+  // ignoring them would leave the map, list and stats out of step. Every caller
+  // gets a promise that settles once the data reflects their call.
+  let loadPromise = null;
+  let reloadPending = false;
+
+  function loadAll() {
+    if (loadPromise) {
+      reloadPending = true;
+      return loadPromise;
+    }
+    loadPromise = (async function () {
+      do {
+        reloadPending = false;
+        await loadOnce();
+      } while (reloadPending);
+    })().finally(function () {
+      loadPromise = null;
+    });
+    return loadPromise;
+  }
+
+  async function loadOnce() {
     state.loading = true;
     setLoading(true);
     try {
@@ -547,6 +570,10 @@
       // openuid session that flights.php relies on.
       const mapParams = Object.assign({}, buildBaseParams(), { param: "true" });
       const mapText = await post(API.MAP, mapParams);
+      // Superseded while waiting: this response describes filters or a login
+      // that no longer apply, so leave the state alone and let the next run
+      // fetch everything again.
+      if (reloadPending) return;
       if (isGuestPasswordError(mapText)) {
         const hadPassword = !!state.guestpw;
         state.guestpw = "";
@@ -624,6 +651,7 @@
           : Promise.resolve(""),
         post(API.STATS, buildBaseParams()),
       ]);
+      if (reloadPending) return;
 
       state.data.flights = state.canViewFlights
         ? OpenFlights.parseFlights(flightsText)
@@ -661,7 +689,7 @@
 
     if (!yearValid || !carrierValid || !modeValid || !classValid) {
       // Reload now that a stale filter has been cleared.
-      loadAll();
+      reloadPending = true;
     }
   }
 
@@ -1116,7 +1144,21 @@
     return v;
   }
 
+  // The search text of a flight is built once and kept for as long as the
+  // flight object lives (a reload parses new objects), instead of being rebuilt
+  // for every flight on every keystroke.
+  const searchKeys = new WeakMap();
+
   function flightSearchKey(f) {
+    let key = searchKeys.get(f);
+    if (key === undefined) {
+      key = buildFlightSearchKey(f);
+      searchKeys.set(f, key);
+    }
+    return key;
+  }
+
+  function buildFlightSearchKey(f) {
     return [
       f.srcCode,
       f.dstCode,
@@ -1313,20 +1355,19 @@
     applyFlightSort(key, dir);
   }
 
+  // Whether a flight departs from or arrives at the airport of an airport filter
+  function flightAtAirport(f, filter) {
+    if (filter.apid) {
+      return f.srcApid === filter.apid || f.dstApid === filter.apid;
+    }
+    return f.srcCode === filter.code || f.dstCode === filter.code;
+  }
+
   function getFilteredFlights() {
     let list = state.data.flights.slice();
     if (state.airportFilter) {
       list = list.filter(function (f) {
-        if (state.airportFilter.apid) {
-          return (
-            f.srcApid === state.airportFilter.apid ||
-            f.dstApid === state.airportFilter.apid
-          );
-        }
-        return (
-          f.srcCode === state.airportFilter.code ||
-          f.dstCode === state.airportFilter.code
-        );
+        return flightAtAirport(f, state.airportFilter);
       });
     }
     const q = state.flightsQuery.trim().toLowerCase();
@@ -2311,10 +2352,18 @@
     }
   }
 
-  // Leading airline code of a flight number, e.g. "JQ123" -> "JQ".
+  // Leading airline code of a flight number, e.g. "JQ123" -> "JQ". An ICAO
+  // code is three letters, an IATA code is two letters or digits with at least
+  // one letter ("U2", "6E", "B6"). Either must be followed by something that
+  // is not a letter, such as a digit, a space or a hyphen ("QF-12"), or by the
+  // end of the number.
   function flightNumberAirlineCode(number) {
-    const m = /^\s*([A-Za-z]{2,3})/.exec(number || "");
-    return m ? m[1].toUpperCase() : "";
+    const n = (number || "").trim().toUpperCase();
+    if (!n || /^\d+$/.test(n)) return "";
+    let m = /^([A-Z]{3})(?=[^A-Z]|$)/.exec(n);
+    if (m) return m[1];
+    m = /^([A-Z0-9]{2})(?=[^A-Z]|$)/.exec(n);
+    return m && /[A-Z]/.test(m[1]) ? m[1] : "";
   }
 
   function handleFlightNumberInput() {
@@ -2431,6 +2480,8 @@
     state.editor.dstApid = f ? f.dstApid : "";
     state.editor.dstCode = f ? f.dstCode : "";
     state.editor.alid = f ? f.alid : "";
+    // The editor has no trip field, so carry the trip through an edit unchanged.
+    state.editor.trid = f && f.trid ? String(f.trid) : "";
     state.editor.airlineName = f ? airlineName(f) : "";
     state.editor.airlineAuto = false;
     state.editor.lastNumberCode = "";
@@ -2686,7 +2737,7 @@
       duration: els.editorDuration.value.trim(),
       registration: els.editorRegistration.value.trim(),
       note: els.editorNote.value,
-      trid: "NULL",
+      trid: (state.editor.fid && state.editor.trid) || "NULL",
     };
 
     const submitBtn = document.querySelector(
@@ -2709,7 +2760,17 @@
     if (/^[12];/.test(text || "")) {
       closeFlightEditor();
       toast(state.editor.fid ? "Flight updated." : "Flight added.");
-      state.airportFilter = null;
+      // Stay on the airport the user was looking at, unless the saved flight
+      // no longer touches it: then it would vanish from the list unexplained.
+      const filter = state.airportFilter;
+      const stillMatches =
+        filter &&
+        (filter.apid
+          ? String(filter.apid) === String(params.src_apid) ||
+            String(filter.apid) === String(params.dst_apid)
+          : filter.code === state.editor.srcCode ||
+            filter.code === state.editor.dstCode);
+      if (!stillMatches) state.airportFilter = null;
       await loadAll();
     } else {
       showEditorError(parseError(text) || "Could not save.");
@@ -4146,6 +4207,8 @@
       els.carrierSelect.value = "0";
       els.modeSelect.value = "0";
       els.classSelect.value = "0";
+      // Don't keep the password in the (hidden) form once it has been used.
+      els.loginPassword.value = "";
       closeSheet();
       resetTripitState();
       toast("Logged in as " + state.username + ".");
@@ -4181,6 +4244,8 @@
     state.airportFilter = null;
     els.yearSelect.value = "0";
     els.classSelect.value = "0";
+    // The next person to use this device must not find the form filled in.
+    els.loginForm.reset();
     closeSheet();
     resetTripitState();
     toast("Logged out.");
@@ -4426,9 +4491,13 @@
       closeAirportPopup(true);
     });
 
+    // Rebuilding the list is the expensive part with thousands of flights, so
+    // wait for a short pause in typing rather than doing it per keystroke.
+    let searchTimer = null;
     els.flightSearch.addEventListener("input", function () {
       state.flightsQuery = els.flightSearch.value;
-      renderFlightList();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderFlightList, 150);
     });
     els.flightSort.addEventListener("change", function () {
       applyFlightSort(els.flightSort.value, state.flightSortDir);

@@ -1400,6 +1400,16 @@ body {
   font: inherit;
   color: var(--text);
 }
+/* iOS Safari zooms the page when a focused form control has text smaller than
+   16px, and does not zoom back out afterwards. Keep controls at 16px on touch
+   devices; pointer devices keep the denser body size. */
+@media (pointer: coarse) {
+  .input,
+  .select,
+  .search {
+    font-size: 16px;
+  }
+}
 .input--invalid,
 .input--invalid:focus {
   border-color: var(--danger);
