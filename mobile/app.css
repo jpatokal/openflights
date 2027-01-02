@@ -880,6 +880,14 @@ body {
   padding: 40px 16px;
   color: var(--text-muted);
 }
+.empty a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.empty a:hover {
+  text-decoration: underline;
+}
 .error-card {
   background: #fdecec;
   border: 1px solid #f5c6c6;
@@ -1022,6 +1030,28 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
+}
+
+.auth-actions {
+  display: flex;
+  gap: 10px;
+}
+.auth-actions .btn {
+  flex: 1 1 0;
+}
+.login-error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.login-error[hidden] {
+  display: none;
+}
+.login-error .sheet__status {
+  margin: 0;
+}
+.login-error__link {
+  margin-left: 4px;
 }
 .sheet__section--actions {
   flex-direction: row;
@@ -2101,6 +2131,10 @@ body {
     overscroll-behavior: contain;
     padding: 12px 16px 16px;
   }
+  /* Keep the flights sticky table head flush with the scrollport edge. */
+  body.desktop-layout #desktop-lower #view-flights .view__scroll-body {
+    padding-top: 0;
+  }
   body.desktop-layout #desktop-lower #view-overview .view__scroll-body {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2120,7 +2154,7 @@ body {
     margin-bottom: 0;
   }
   body.desktop-layout #view-flights .flights-toolbar {
-    margin-top: 0;
+    margin-top: 12px;
   }
   body.desktop-layout .toast,
   body.desktop-layout.has-ad-banner .toast {

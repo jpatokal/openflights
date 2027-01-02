@@ -27,6 +27,7 @@
     LOGIN: "/php/login.php",
     LOGOUT: "/php/logout.php",
     SETTINGS: "/php/settings.php",
+    RESETPW: "/help/resetpw.php",
     AUTOCOMPLETE: "/php/autocomplete.php",
     SUBMIT: "/php/submit.php",
     TRIPIT_STATUS: "/php/tripit_status.php",
@@ -116,6 +117,7 @@
     guestpw: "",
     profileBaseline: "",
     unitsBaseline: "",
+    authMode: "login", // 'login' | 'signup'
     // Elite level of the signed-in user and of the profile being viewed.
     // Codes: "" free, "S" silver, "G" gold, "P" platinum, "X" warning.
     selfElite: "",
@@ -266,6 +268,21 @@
     loginForm: document.getElementById("login-form"),
     loginUsername: document.getElementById("login-username"),
     loginPassword: document.getElementById("login-password"),
+    loginSignupBtn: document.getElementById("login-signup-btn"),
+    loginError: document.getElementById("login-error"),
+    loginErrorMessage: document.getElementById("login-error-text"),
+    loginResetLink: document.getElementById("login-reset-link"),
+    resetpwSheet: document.getElementById("resetpw-sheet"),
+    resetpwBackdrop: document.getElementById("resetpw-backdrop"),
+    resetpwClose: document.getElementById("resetpw-close"),
+    resetpwForm: document.getElementById("resetpw-form"),
+    resetpwEmail: document.getElementById("resetpw-email"),
+    resetpwMessage: document.getElementById("resetpw-message"),
+    signupForm: document.getElementById("signup-form"),
+    signupUsername: document.getElementById("signup-username"),
+    signupPassword: document.getElementById("signup-password"),
+    signupPassword2: document.getElementById("signup-password2"),
+    signupEmail: document.getElementById("signup-email"),
     logoutBtn: document.getElementById("logout-btn"),
     sheetProfile: document.getElementById("sheet-profile"),
     sheetUnits: document.getElementById("sheet-units"),
@@ -1596,16 +1613,40 @@
     els.flightList.textContent = "";
 
     if (!list.length) {
-      els.flightList.appendChild(
-        el("div", {
+      if (state.airportFilter) {
+        els.flightList.appendChild(
+          el("div", {
+            class: "empty",
+            text: "No flights for this airport.",
+          })
+        );
+      } else if (state.data.flights.length) {
+        els.flightList.appendChild(
+          el("div", {
+            class: "empty",
+            text: "No flights match your search.",
+          })
+        );
+      } else if (state.mode === "self") {
+        const empty = el("div", {
           class: "empty",
-          text: state.airportFilter
-            ? "No flights for this airport."
-            : state.data.flights.length
-            ? "No flights match your search."
-            : "No flights found.",
-        })
-      );
+          text: "No flights found. ",
+        });
+        const addLink = el("a", {
+          href: "#",
+          text: "Add a flight?",
+        });
+        addLink.addEventListener("click", function (evt) {
+          evt.preventDefault();
+          openFlightEditor(null);
+        });
+        empty.appendChild(addLink);
+        els.flightList.appendChild(empty);
+      } else {
+        els.flightList.appendChild(
+          el("div", { class: "empty", text: "No flights found." })
+        );
+      }
       return;
     }
 
@@ -3140,11 +3181,109 @@
     return true;
   }
 
-  function openSheet() {
+  function setAuthMode(mode) {
+    state.authMode = mode === "signup" ? "signup" : "login";
+    if (!els.sheet.hidden) renderSheetStatus();
+    else renderAuthMode();
+  }
+
+  function renderAuthMode() {
+    const loggedIn = state.mode === "self";
+    const signup = !loggedIn && state.authMode === "signup";
+    els.loginForm.hidden = loggedIn || signup;
+    els.signupForm.hidden = loggedIn || !signup;
+  }
+
+  function openSheet(mode) {
     if (els.profileGuestpw) els.profileGuestpw.value = "";
+    clearLoginError();
+    state.authMode = mode === "signup" ? "signup" : "login";
     renderSheetStatus();
     els.sheet.hidden = false;
     els.sheetBackdrop.hidden = false;
+  }
+
+  function clearLoginError() {
+    if (!els.loginError) return;
+    els.loginError.hidden = true;
+    els.loginErrorMessage.textContent = "";
+  }
+
+  function showLoginError(message) {
+    if (!els.loginError) return;
+    els.loginErrorMessage.textContent = message;
+    els.loginError.hidden = false;
+  }
+
+  function showResetPasswordMessage(message, isError) {
+    if (!els.resetpwMessage) return;
+    els.resetpwMessage.textContent = message;
+    els.resetpwMessage.classList.toggle("is-error", !!isError);
+    els.resetpwMessage.hidden = false;
+  }
+
+  function openResetPassword() {
+    if (!els.resetpwSheet) return;
+    els.resetpwEmail.value = "";
+    els.resetpwMessage.textContent = "";
+    els.resetpwMessage.classList.remove("is-error");
+    els.resetpwMessage.hidden = true;
+    els.resetpwSheet.hidden = false;
+    els.resetpwBackdrop.hidden = false;
+    els.resetpwEmail.focus();
+  }
+
+  function closeResetPassword() {
+    if (!els.resetpwSheet) return;
+    els.resetpwSheet.hidden = true;
+    els.resetpwBackdrop.hidden = true;
+  }
+
+  function parseResetPasswordMessage(text) {
+    try {
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      const paragraph = doc.querySelector("#contexthelp p");
+      if (paragraph && paragraph.textContent.trim()) {
+        return paragraph.textContent.replace(/\s+/g, " ").trim();
+      }
+    } catch (e) {
+      // Fall through to plain text stripping.
+    }
+    return stripHtml(text).trim() || "Could not request a password reset.";
+  }
+
+  async function requestPasswordReset() {
+    const email = els.resetpwEmail.value.trim();
+    if (!email) {
+      showResetPasswordMessage("Enter your e-mail address.", true);
+      els.resetpwEmail.focus();
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      showResetPasswordMessage(
+        'Invalid e-mail address, it should be "user@example.domain"',
+        true
+      );
+      els.resetpwEmail.focus();
+      return;
+    }
+
+    const submitBtn = els.resetpwForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    let text = "";
+    try {
+      text = await post(API.RESETPW, { email: email });
+    } catch (e) {
+      if (submitBtn) submitBtn.disabled = false;
+      showResetPasswordMessage(
+        "Could not reach the server. Try again later.",
+        true
+      );
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = false;
+    const message = parseResetPasswordMessage(text);
+    showResetPasswordMessage(message, !/mailed to/i.test(message));
   }
 
   // The Import flights control has one deterministic entry point: wait for a
@@ -3221,9 +3360,13 @@
 
   function renderSheetStatus() {
     const loggedIn = state.mode === "self";
-    els.sheetTitle.textContent = loggedIn ? "Account" : "Login";
+    els.sheetTitle.textContent = loggedIn
+      ? "Account"
+      : state.authMode === "signup"
+      ? "Sign up"
+      : "Login";
 
-    els.loginForm.hidden = loggedIn;
+    renderAuthMode();
     els.logoutBtn.hidden = !loggedIn;
     const actions = els.logoutBtn.closest(".sheet__section--actions");
     if (actions) actions.hidden = !loggedIn;
@@ -4101,6 +4244,7 @@
   }
 
   async function login(username, password) {
+    clearLoginError();
     const name = (username || "").trim();
     const pw = password || "";
     if (!name || !pw) {
@@ -4157,10 +4301,87 @@
         openDonatePrompt();
       }
     } else {
-      const msg =
+      let msg =
         resp && resp.message ? stripHtml(resp.message) : "Login failed.";
-      toast(msg);
+      if (/^Login failed\./i.test(msg)) msg = "Login failed.";
+      showLoginError(msg);
     }
+  }
+
+  async function signup() {
+    const name = els.signupUsername.value.trim();
+    const pw = els.signupPassword.value;
+    const pw2 = els.signupPassword2.value;
+    const email = els.signupEmail.value.trim();
+    if (!name) {
+      toast("Enter a username.");
+      els.signupUsername.focus();
+      return;
+    }
+    if (!pw) {
+      toast("Enter a password.");
+      els.signupPassword.focus();
+      return;
+    }
+    if (pw !== pw2) {
+      toast("Your passwords don't match, please try again.");
+      els.signupPassword2.focus();
+      return;
+    }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      toast('Invalid e-mail address, it should be "user@example.domain"');
+      els.signupEmail.focus();
+      return;
+    }
+
+    const submitBtn = els.signupForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    let text = "";
+    try {
+      text = await post(API.SETTINGS, {
+        type: "NEW",
+        name: name,
+        pw: MD5(pw + name.toLowerCase()),
+        email: email,
+        privacy: "Y",
+        editor: "B",
+        locale: "en_US",
+        units: "M",
+      });
+    } catch (e) {
+      if (submitBtn) submitBtn.disabled = false;
+      toast("Could not create the account. Try again.");
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = false;
+
+    if (text.indexOf("1;") !== 0) {
+      toast(parseError(text) || "Could not create the account.");
+      return;
+    }
+
+    // settings.php logs new accounts in immediately.
+    state.mode = "self";
+    state.username = name;
+    state.selfElite = "";
+    state.guestpw = "";
+    state.year = "0";
+    state.carrier = "0";
+    state.modeFilter = "0";
+    state.class = "0";
+    state.airportFilter = null;
+    els.yearSelect.value = "0";
+    els.carrierSelect.value = "0";
+    els.modeSelect.value = "0";
+    els.classSelect.value = "0";
+    els.signupUsername.value = "";
+    els.signupPassword.value = "";
+    els.signupPassword2.value = "";
+    els.signupEmail.value = "";
+    closeSheet();
+    resetTripitState();
+    toast("Account created. You are now logged in.");
+    await loadAll();
   }
 
   async function logout() {
@@ -4207,7 +4428,12 @@
     els.desktopLowerExpand.addEventListener("click", toggleLowerExpand);
 
     // Sidebar controls (desktop only).
-    els.sidebarLoginBtn.addEventListener("click", openSheet);
+    els.sidebarLoginBtn.addEventListener("click", function () {
+      openSheet("login");
+    });
+    els.sidebarSignup.addEventListener("click", function () {
+      openSheet("signup");
+    });
     els.sidebarOverviewBtn.addEventListener("click", function () {
       openLowerPane("overview");
     });
@@ -4366,6 +4592,24 @@
     els.loginForm.addEventListener("submit", function (e) {
       e.preventDefault();
       login(els.loginUsername.value, els.loginPassword.value);
+    });
+    els.loginSignupBtn.addEventListener("click", function () {
+      clearLoginError();
+      setAuthMode("signup");
+    });
+    els.loginResetLink.addEventListener("click", function (e) {
+      e.preventDefault();
+      openResetPassword();
+    });
+    els.resetpwClose.addEventListener("click", closeResetPassword);
+    els.resetpwBackdrop.addEventListener("click", closeResetPassword);
+    els.resetpwForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      requestPasswordReset();
+    });
+    els.signupForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      signup();
     });
     els.logoutBtn.addEventListener("click", logout);
 

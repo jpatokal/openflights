@@ -15,7 +15,7 @@
     />
     <link rel="stylesheet" href="/css/ol.min.css" />
     <link rel="stylesheet" href="/css/ol-layerswitcher.min.css" />
-    <link rel="stylesheet" href="app.css?v=12" />
+    <link rel="stylesheet" href="app.css?v=22" />
   </head>
   <body>
     <div id="loading-bar" class="loading-bar" hidden></div>
@@ -114,11 +114,13 @@
           >
             Log in
           </button>
-          <a
+          <button
             id="sidebar-signup"
             class="btn btn--white sidebar-signup"
-            href="/html/settings?new=yes"
-          >Sign up</a>
+            type="button"
+          >
+            Sign up
+          </button>
         </div>
       </section>
 
@@ -632,7 +634,6 @@
 
         <div id="sheet-login-slot">
           <form id="login-form" class="sheet__section">
-            <h3>Log in</h3>
             <label class="field">
               <span class="field__label">Username</span>
               <input
@@ -653,7 +654,71 @@
                 autocomplete="current-password"
               />
             </label>
-            <button class="btn" type="submit">Log in</button>
+            <div class="auth-actions">
+              <button class="btn btn--primary" type="submit">Log in</button>
+              <button
+                id="login-signup-btn"
+                class="btn btn--white"
+                type="button"
+              >
+                Sign up
+              </button>
+            </div>
+            <div id="login-error" class="login-error" hidden>
+              <p id="login-error-message" class="sheet__status is-error">
+                <span id="login-error-text"></span>
+                <a id="login-reset-link" class="login-error__link" href="#">
+                  Reset password?
+                </a>
+              </p>
+            </div>
+          </form>
+
+          <form id="signup-form" class="sheet__section" hidden>
+            <label class="field">
+              <span class="field__label">Username</span>
+              <input
+                id="signup-username"
+                class="input"
+                type="text"
+                name="username"
+                autocomplete="username"
+              />
+            </label>
+            <label class="field">
+              <span class="field__label">Password</span>
+              <input
+                id="signup-password"
+                class="input"
+                type="password"
+                name="password"
+                autocomplete="new-password"
+              />
+            </label>
+            <label class="field">
+              <span class="field__label">Password again</span>
+              <input
+                id="signup-password2"
+                class="input"
+                type="password"
+                name="password2"
+                autocomplete="new-password"
+              />
+            </label>
+            <label class="field">
+              <span class="field__label">
+                E-mail (optional, but recommended in case you need to reset
+                your password)
+              </span>
+              <input
+                id="signup-email"
+                class="input"
+                type="email"
+                name="email"
+                autocomplete="email"
+              />
+            </label>
+            <button class="btn btn--primary" type="submit">Sign up</button>
           </form>
         </div>
 
@@ -709,6 +774,55 @@
             />
           </label>
           <button class="btn" type="submit">View flight log</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="resetpw-backdrop" class="sheet-backdrop" hidden></div>
+    <div
+      id="resetpw-sheet"
+      class="sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="resetpw-title"
+      hidden
+    >
+      <div class="sheet__header">
+        <h2 id="resetpw-title">Reset password</h2>
+        <button
+          id="resetpw-close"
+          class="icon-btn"
+          type="button"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="sheet__body">
+        <p class="sheet__status">
+          Enter your e-mail address below, and we'll send you a link you can
+          use to reset your password.
+        </p>
+        <p class="sheet__status">
+          If you didn't register an e-mail address, then sorry, we don't know
+          that you're you, so there's really nothing we can do.
+        </p>
+        <form id="resetpw-form" class="sheet__section">
+          <label class="field">
+            <span class="field__label">E-mail address</span>
+            <input
+              id="resetpw-email"
+              class="input"
+              type="text"
+              inputmode="email"
+              name="email"
+              autocomplete="email"
+            />
+          </label>
+          <p id="resetpw-message" class="sheet__status" hidden></p>
+          <button class="btn btn--primary" type="submit">
+            Reset password
+          </button>
         </form>
       </div>
     </div>
@@ -1081,10 +1195,10 @@
     <script src="/js/greatcircle.js"></script>
     <script src="/js/md5.min.js"></script>
     <script src="/js/flights.js"></script>
-    <script src="/js/map.js?v=12"></script>
+    <script src="/js/map.js?v=22"></script>
     <script src="/js/mapview.js"></script>
     <script src="ads-config.php"></script>
     <script src="ads.js"></script>
-    <script src="app.js?v=12"></script>
+    <script src="app.js?v=22"></script>
   </body>
 </html>

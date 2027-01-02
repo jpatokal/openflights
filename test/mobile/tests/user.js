@@ -13,6 +13,8 @@ const childProcess = require("child_process");
 
 const VIEW_USER = process.env.MOBILE_TEST_VIEW_USER || "mobileview";
 const VIEW_PASS = process.env.MOBILE_TEST_VIEW_PASS || "mobileview";
+const SIGNUP_USER = process.env.MOBILE_TEST_SIGNUP_USER || "mobilesignup";
+const SIGNUP_PASS = process.env.MOBILE_TEST_SIGNUP_PASS || "signuppass";
 const DB_CONTAINER = process.env.MOBILE_TEST_DB_CONTAINER || "openflights-db";
 const DB_NAME = process.env.MOBILE_TEST_DB || "flightdb2";
 const DB_USER = process.env.MOBILE_TEST_DB_USER || "root";
@@ -58,6 +60,15 @@ async function waitForDbValue(sql, expected, timeout = 10000) {
       last
     )}`
   );
+}
+
+function cleanupSignupUser() {
+  dbExec(
+    "DELETE FROM flights WHERE uid=(SELECT uid FROM users WHERE name='" +
+      SIGNUP_USER +
+      "')"
+  );
+  dbExec("DELETE FROM users WHERE name='" + SIGNUP_USER + "'");
 }
 
 async function prepareViewUser(appUrl, privacy, guestpwHash, elite) {
@@ -754,6 +765,430 @@ module.exports = [
         await page.waitForFunction(
           () => document.getElementById("donate-prompt").hidden,
           { timeout: 10000 }
+        );
+      });
+    },
+  },
+  {
+    name: "signup: desktop Sign up opens the mobile signup dialog",
+    async run(ctx) {
+      await withFreshPage(ctx.browser, async (page) => {
+        await page.setViewport({ width: 1280, height: 900 });
+        await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await h.waitForAppReady(page);
+        await page.waitForFunction(
+          () => document.body.classList.contains("desktop-layout"),
+          { timeout: 20000 }
+        );
+        const initialPath = await page.evaluate(() => window.location.pathname);
+        await h.click(page, "#sidebar-signup");
+        await page.waitForSelector("#user-sheet:not([hidden])", {
+          timeout: 10000,
+        });
+        await page.waitForSelector("#signup-form:not([hidden])", {
+          timeout: 10000,
+        });
+        const state = await page.evaluate(() => ({
+          path: window.location.pathname,
+          href: document.getElementById("sidebar-signup").getAttribute("href"),
+          loginHidden: document.getElementById("login-form").hidden,
+          title: document.getElementById("user-sheet-title").textContent.trim(),
+        }));
+        h.assertEqual(
+          state.path,
+          initialPath,
+          "Sign up does not navigate to the legacy settings page"
+        );
+        h.assertEqual(state.href, null, "Sign up is no longer a legacy link");
+        h.assert(state.loginHidden, "login form is hidden in signup mode");
+        h.assertEqual(
+          state.title,
+          "Sign up",
+          "sheet title switches to Sign up"
+        );
+        await h.click(page, "#sheet-close");
+        await page.waitForFunction(
+          () => document.getElementById("user-sheet").hidden,
+          { timeout: 10000 }
+        );
+
+        // The login dialog still has a Sign up button for signing up.
+        await h.click(page, "#sidebar-login-btn");
+        await page.waitForSelector("#login-form:not([hidden])", {
+          timeout: 10000,
+        });
+        const loginForm = await page.evaluate(() => {
+          const form = document.getElementById("login-form");
+          return {
+            title: document
+              .getElementById("user-sheet-title")
+              .textContent.trim(),
+            headings: form.querySelectorAll("h3").length,
+            signupButtons: Array.from(form.querySelectorAll("button")).filter(
+              (button) =>
+                /sign up/i.test(button.textContent) &&
+                !button.closest("[hidden]")
+            ).length,
+          };
+        });
+        h.assertEqual(loginForm.title, "Login", "login sheet title");
+        h.assertEqual(
+          loginForm.headings,
+          0,
+          "login form has no duplicate Log in heading"
+        );
+        h.assertEqual(
+          loginForm.signupButtons,
+          1,
+          "login form has a Sign up button"
+        );
+        await h.click(page, "#sheet-close");
+        await page.waitForFunction(
+          () => document.getElementById("user-sheet").hidden,
+          { timeout: 10000 }
+        );
+      });
+    },
+  },
+  {
+    name: "signup: creates an account with default preferences",
+    async run(ctx) {
+      cleanupSignupUser();
+      await withFreshPage(ctx.browser, async (page) => {
+        try {
+          await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+            waitUntil: "domcontentloaded",
+            timeout: 30000,
+          });
+          await h.waitForAppReady(page);
+          await h.click(page, "#user-chip");
+          await page.waitForSelector("#user-sheet:not([hidden])");
+          h.assert(
+            !(await page.$eval("#login-form", (el) => el.hidden)),
+            "login form is shown by default"
+          );
+          await h.click(page, "#login-signup-btn");
+          await page.waitForSelector("#signup-form:not([hidden])", {
+            timeout: 10000,
+          });
+          h.assert(
+            await page.$eval("#login-form", (el) => el.hidden),
+            "login form is hidden in signup mode"
+          );
+          const signupForm = await page.evaluate(() => {
+            const form = document.getElementById("signup-form");
+            const emailLabel = document
+              .getElementById("signup-email")
+              .closest("label")
+              .querySelector(".field__label")
+              .textContent.replace(/\s+/g, " ")
+              .trim();
+            return {
+              title: document
+                .getElementById("user-sheet-title")
+                .textContent.trim(),
+              headings: form.querySelectorAll("h3").length,
+              loginButtons: Array.from(form.querySelectorAll("button")).filter(
+                (button) => /log in/i.test(button.textContent)
+              ).length,
+              emailLabel: emailLabel,
+            };
+          });
+          h.assertEqual(signupForm.title, "Sign up", "sheet title is Sign up");
+          h.assertEqual(
+            signupForm.headings,
+            0,
+            "signup form has no duplicate Sign up heading"
+          );
+          h.assertEqual(
+            signupForm.loginButtons,
+            0,
+            "signup form has no Log in button"
+          );
+          h.assertIncludes(
+            signupForm.emailLabel,
+            "optional, but recommended in case you need to reset your password",
+            "email hint explains why it is recommended"
+          );
+
+          await h.typeInto(page, "#signup-username", SIGNUP_USER);
+          await h.typeInto(page, "#signup-password", SIGNUP_PASS);
+          await h.typeInto(page, "#signup-password2", "different");
+          await h.click(page, '#signup-form button[type="submit"]');
+          await page.waitForFunction(
+            () =>
+              /don't match/i.test(document.getElementById("toast").textContent),
+            { timeout: 10000 }
+          );
+          h.assertEqual(
+            dbScalar(
+              "SELECT COUNT(*) FROM users WHERE name='" + SIGNUP_USER + "'"
+            ),
+            "0",
+            "mismatched passwords do not create the account"
+          );
+
+          await h.typeInto(page, "#signup-password2", SIGNUP_PASS);
+          await h.typeInto(page, "#signup-email", "signup@openflights.example");
+          await h.click(page, '#signup-form button[type="submit"]');
+          await page.waitForFunction(
+            (name) => {
+              const chip = document.getElementById("user-chip");
+              return (
+                chip &&
+                chip.textContent.trim() === name &&
+                chip.classList.contains("chip--self") &&
+                document.getElementById("user-sheet").hidden
+              );
+            },
+            { timeout: 20000 },
+            SIGNUP_USER
+          );
+          await h.waitForAppReady(page);
+          h.assertEqual(
+            dbScalar(
+              "SELECT CONCAT_WS(',', public, editor, units, locale) FROM users WHERE name='" +
+                SIGNUP_USER +
+                "'"
+            ),
+            "Y,B,M,en_US",
+            "signup uses default visibility, editor, units and locale"
+          );
+          h.assertEqual(
+            await page.evaluate(() => window.__openflightsDebug.state.mode),
+            "self",
+            "new account is signed in"
+          );
+
+          await h.showFlightsView(page);
+          h.assertEqual(
+            await page.$eval("#flight-list .empty", (el) =>
+              el.textContent.replace(/\s+/g, " ").trim()
+            ),
+            "No flights found. Add a flight?",
+            "empty log offers to add a flight"
+          );
+          await h.click(page, "#flight-list .empty a");
+          await page.waitForSelector("#flight-editor:not([hidden])", {
+            timeout: 10000,
+          });
+          h.assertEqual(
+            await page.$eval("#flight-editor-title", (el) =>
+              el.textContent.trim()
+            ),
+            "Add flight",
+            "empty-state link opens the Add flight dialog"
+          );
+          await h.closeEditor(page);
+        } finally {
+          cleanupSignupUser();
+        }
+      });
+    },
+  },
+  {
+    name: "login: failure links to Reset password",
+    async run(ctx) {
+      await withFreshPage(ctx.browser, async (page) => {
+        await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await h.waitForAppReady(page);
+        await h.click(page, "#user-chip");
+        await page.waitForSelector("#user-sheet:not([hidden])");
+        await h.typeInto(page, "#login-username", "no_such_user_xyz");
+        await h.typeInto(page, "#login-password", "wrongpass");
+        await h.click(page, '#login-form button[type="submit"]');
+        await page.waitForSelector("#login-error:not([hidden])", {
+          timeout: 15000,
+        });
+
+        const failure = await page.evaluate(() => ({
+          message: document
+            .getElementById("login-error-text")
+            .textContent.trim(),
+          link: document.getElementById("login-reset-link").textContent.trim(),
+          signupButtons: Array.from(
+            document.querySelectorAll("#login-form button")
+          ).filter(
+            (button) =>
+              /sign up/i.test(button.textContent) && !button.closest("[hidden]")
+          ).length,
+        }));
+        h.assertIncludes(
+          failure.message,
+          "Login failed",
+          "login error is shown inline"
+        );
+        h.assertEqual(
+          failure.link,
+          "Reset password?",
+          "login error links to Reset password?"
+        );
+        h.assertEqual(
+          failure.signupButtons,
+          1,
+          "there is no duplicate Sign up button in the error area"
+        );
+
+        await h.click(page, "#login-reset-link");
+        await page.waitForSelector("#resetpw-sheet:not([hidden])", {
+          timeout: 10000,
+        });
+        const resetDialog = await page.evaluate(() => {
+          const sheet = document.getElementById("resetpw-sheet");
+          return {
+            title: document.getElementById("resetpw-title").textContent.trim(),
+            text: sheet.textContent.replace(/\s+/g, " ").trim(),
+          };
+        });
+        h.assertEqual(
+          resetDialog.title,
+          "Reset password",
+          "reset dialog title"
+        );
+        h.assertIncludes(
+          resetDialog.text,
+          "send you a link you can use to reset your password",
+          "reset dialog explains the e-mail flow"
+        );
+        h.assert(
+          !/2009|uppercase|one tip|case-sensitive/i.test(resetDialog.text),
+          "reset dialog omits the legacy password-case tip"
+        );
+
+        await h.typeInto(page, "#resetpw-email", "not-an-email");
+        await h.click(page, '#resetpw-form button[type="submit"]');
+        await page.waitForFunction(
+          () =>
+            /invalid e-mail address/i.test(
+              document.getElementById("resetpw-message").textContent
+            ),
+          { timeout: 10000 }
+        );
+
+        await h.typeInto(page, "#resetpw-email", "nobody@example.invalid");
+        await h.click(page, '#resetpw-form button[type="submit"]');
+        await page.waitForFunction(
+          () =>
+            /not registered/i.test(
+              document.getElementById("resetpw-message").textContent
+            ),
+          { timeout: 15000 }
+        );
+        h.assert(
+          await page.$eval("#resetpw-message", (el) =>
+            el.classList.contains("is-error")
+          ),
+          "unregistered e-mail is shown as an error"
+        );
+
+        await page.evaluate(() => {
+          const originalFetch = window.fetch;
+          window.__originalFetch = originalFetch;
+          window.fetch = async (url, options) => {
+            if (String(url).indexOf("/help/resetpw.php") !== -1) {
+              return new Response(
+                '<html><body><div id="contexthelp"><p>A password reset link has been mailed to <b>someone@example.test</b>.</p></div></body></html>',
+                { status: 200, headers: { "Content-Type": "text/html" } }
+              );
+            }
+            return originalFetch(url, options);
+          };
+        });
+        await h.typeInto(page, "#resetpw-email", "someone@example.test");
+        await h.click(page, '#resetpw-form button[type="submit"]');
+        await page.waitForFunction(
+          () =>
+            /mailed to/i.test(
+              document.getElementById("resetpw-message").textContent
+            ),
+          { timeout: 10000 }
+        );
+        h.assert(
+          !(await page.$eval("#resetpw-message", (el) =>
+            el.classList.contains("is-error")
+          )),
+          "mailed reset link message is not an error"
+        );
+        await page.evaluate(() => {
+          window.fetch = window.__originalFetch;
+        });
+
+        await h.click(page, "#resetpw-close");
+        await page.waitForFunction(
+          () => document.getElementById("resetpw-sheet").hidden,
+          { timeout: 10000 }
+        );
+        h.assert(
+          !(await page.$eval("#user-sheet", (el) => el.hidden)),
+          "login dialog remains open behind the reset dialog"
+        );
+
+        await h.click(page, "#login-signup-btn");
+        await page.waitForSelector("#signup-form:not([hidden])", {
+          timeout: 10000,
+        });
+        await h.click(page, "#sheet-close");
+        await page.waitForFunction(
+          () => document.getElementById("user-sheet").hidden,
+          { timeout: 10000 }
+        );
+      });
+    },
+  },
+  {
+    name: "layout: flights header stays flush after pane switches",
+    async run(ctx) {
+      await withFreshPage(ctx.browser, async (page) => {
+        await page.setViewport({ width: 1280, height: 900 });
+        await page.goto(ctx.mobileUrl + "?mapdebug=1", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await h.waitForAppReady(page);
+        await page.waitForFunction(
+          () => document.body.classList.contains("desktop-layout"),
+          { timeout: 20000 }
+        );
+        await h.click(page, "#sidebar-flights-btn");
+        await page.waitForSelector("#desktop-lower.is-open");
+        await h.sleep(150);
+        await h.click(page, '.desktop-lower-tab[data-lower="overview"]');
+        await h.sleep(100);
+        await h.click(page, '.desktop-lower-tab[data-lower="flights"]');
+        await h.sleep(150);
+        await page.evaluate(() => {
+          document.querySelector(
+            "#view-flights .view__scroll-body"
+          ).scrollTop = 200;
+        });
+        await h.sleep(100);
+        const geom = await page.evaluate(() => {
+          const body = document.querySelector(
+            "#view-flights .view__scroll-body"
+          );
+          const head = document.querySelector("#flight-list .flight-row--head");
+          const bar = document.querySelector("#desktop-lower-bar");
+          return {
+            bodyTop: Math.round(body.getBoundingClientRect().top),
+            barBottom: Math.round(bar.getBoundingClientRect().bottom),
+            headTop: Math.round(head.getBoundingClientRect().top),
+            scrollTop: body.scrollTop,
+          };
+        });
+        h.assert(geom.scrollTop > 0, "flights body is scrolled");
+        h.assert(
+          Math.abs(geom.headTop - geom.bodyTop) <= 1,
+          "sticky flights header is flush with the scrollport"
+        );
+        h.assert(
+          Math.abs(geom.bodyTop - geom.barBottom) <= 1,
+          "scrollport starts at the lower bar edge"
         );
       });
     },
